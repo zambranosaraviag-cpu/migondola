@@ -347,9 +347,9 @@ async function pushStock(){const url=syncUrl();if(!url||!LS.get('stockPend',0))r
   const p0=LS.get('stockPend');const upd=p0;const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({items:[{k:'d',id:'stock',upd,d:await gzB64(db)}]})});const j=await r.json();chkJ(j);
   LS.set('stockUpd',upd);if(LS.get('stockPend')===p0)LS.set('stockPend',0);}
 const profT=db=>{const f=db&&db.meta&&db.meta.divFecha;const v=f?Object.values(f):[db&&db.meta&&db.meta.fechaImpresion];return Math.min(...v.map(pdF).filter(x=>x>0),9e15);};
-async function applyStock(it,force){if(!it.d)return;const pend=LS.get('stockPend',0);if(!force&&it.upd<=LS.get('stockUpd',0)&&!pend)return;try{const db=await unB64(it.d);if(!db.products||!db.products.length)return;
+async function applyStock(it,force){if(!it.d)return;const pend=LS.get('stockPend',0);if(!force&&!pend&&it.upd<=LS.get('stockSeen',0))return;try{const db=await unB64(it.d);LS.set('stockSeen',Math.max(LS.get('stockSeen',0),it.upd));if(!db.products||!db.products.length)return;
   const nT=profT(db),oT=profT(DB);if(nT<oT||(pend&&nT<=oT)||(!force&&nT===oT&&it.upd<=LS.get('stockUpd',0))){LS.set('stockUpd',Math.max(LS.get('stockUpd',0),it.upd));return;}if(pend)LS.set('stockPend',0);await idbSet('db',db);setDB(db);LS.set('stockUpd',it.upd);
-  toast('Stock actualizado: '+(((db.meta.rango||'').match(/al (\S+)/)||[])[1]||''),'ok');if(ME&&['home','rep','prod'].includes(VIEW)&&!document.querySelector('.sheet')&&$('#fs').classList.contains('hide'))go(VIEW);}catch(e){}}
+  toast('Stock actualizado: '+(((db.meta.rango||'').match(/al (\S+)/)||[])[1]||''),'ok');if(ME&&['home','rep','prod'].includes(VIEW)&&!document.querySelector('.sheet')&&$('#fs').classList.contains('hide'))go(VIEW);}catch(e){console.log('stock',e);SYNC_ERR='No se pudo leer la PROF de la hoja: '+e.message;syncBadge();}}
 function track(k,prev,next){if(APPLYING||!syncUrl())return;const D=LS.get('dirty',{});const pm=new Map(prev.map(x=>[x.id,JSON.stringify(x)]));const nm=new Set();
   for(const x of next){nm.add(x.id);if(pm.get(x.id)!==JSON.stringify(x)){x.upd=Math.max(Date.now(),(x.upd||0)+1);D[k+'|'+x.id]={k,id:x.id,upd:x.upd,d:x};}}
   for(const[id]of pm)if(!nm.has(id))D[k+'|'+id]={k,id,upd:Date.now(),del:true};LS.set('dirty',D);setTimeout(syncNow,1500);}
@@ -358,13 +358,13 @@ function syncBadge(){const e=$('#hSync');if(!e)return;if(!syncUrl()){e.textConte
 function chkJ(j){if(!j.ok)throw new Error(j.error==='clave'?'clave incorrecta: abre el link nuevo que te pasó tu administrador':'error del servidor');}
 async function pullStock(){const url=syncUrl();if(!url)return toast('Sin conexión con la hoja','err');toast('Buscando la PROF en la hoja…','ok',4000);
   try{const r=await fetch(url+(url.includes('?')?'&':'?')+'since=0');const j=await r.json();chkJ(j);const st=(j.items||[]).filter(x=>x.k==='d'&&x.id==='stock').sort((a,b)=>b.upd-a.upd)[0];
-    const before=profT(DB);if(st)await applyStock(st,true);applyRemote((j.items||[]).filter(x=>x.k!=='d'));LS.set('synced',1);if(profT(DB)<=before)toast('La hoja no tiene una PROF más nueva. Pide al admin que la cargue.','err',5000);go(VIEW);}catch(e){toast('No se pudo: '+e.message,'err');}}
+    const before=profT(DB);if(st)await applyStock(st,true);applyRemote((j.items||[]).filter(x=>x.k!=='d'));LS.set('synced',1);if(profT(DB)<=before)toast(st?'La hoja también tiene la PROF del '+fdate(dayStr(profT(DB)))+'. Si la cargaste en otro equipo, espera 1 minuto a que suba y vuelve a intentar.':'La hoja aún no tiene PROF. Cárgala desde el equipo admin.','err',7000);go(VIEW);}catch(e){toast('No se pudo: '+e.message,'err');}}
 document.addEventListener('click',e=>{if(e.target.closest('[data-pull]'))pullStock();});
 async function syncNow(){const url=syncUrl();if(!url||SYNCING)return;SYNCING=true;
   try{let stErr='';try{await pushStock();}catch(e){stErr=e.message;console.log('stock',e);}const D=LS.get('dirty',{});const keys=Object.keys(D).slice(0,40);
     if(keys.length){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({items:keys.map(k=>D[k])})});const j=await r.json();chkJ(j);
       const D2=LS.get('dirty',{});for(const k of keys)if(D2[k]&&D2[k].upd===D[k].upd)delete D2[k];LS.set('dirty',D2);}
-    let since=LS.get('syncSince',0);const pi=profInfo();if(pi&&pi.age>=1&&Date.now()-LS.get('stkChk',0)>3e5){LS.set('stkChk',Date.now());since=Math.min(since,Math.max(0,LS.get('stockUpd',0)-1));}
+    let since=LS.get('syncSince',0);const pi=profInfo();if(pi&&pi.age>=1&&Date.now()-LS.get('stkChk',0)>3e5){LS.set('stkChk',Date.now());since=Math.min(since,Math.max(0,Math.min(LS.get('stockUpd',0),LS.get('stockSeen',0))-1));}
     const r=await fetch(url+(url.includes('?')?'&':'?')+'since='+since);const j=await r.json();chkJ(j);
     if(j.items.length)applyRemote(j.items);LS.set('syncSince',Math.max(LS.get('syncSince',0),j.now-600000));SYNC_ERR=stErr?'No se pudo subir la PROF: '+stErr:'';LS.set('synced',1);
     if(Object.keys(LS.get('dirty',{})).length)setTimeout(syncNow,500);
