@@ -201,6 +201,7 @@ details.tm[open]>summary .chv{transform:rotate(90deg)}.chv{color:#cbd5e1;transit
 .bjv .bbtn.ghost{background:transparent;color:var(--steel);border:1px solid var(--line)}
 .bjv .bbtn:disabled{opacity:.5;cursor:not-allowed}
 .bjv .bc-hint{font-size:.78rem;color:var(--muted);text-align:center;margin:0}
+.bjv.inl{position:static;inset:auto;z-index:auto;overflow:visible;margin:0 -14px;min-height:calc(100vh - 150px)}
 .bjv .bc-empty{background:var(--surface);border:1px dashed var(--line);border-radius:6px;padding:22px 16px;color:var(--muted);text-align:center}
 </style>
 </head>
@@ -241,6 +242,7 @@ details.tm[open]>summary .chv{transform:rotate(90deg)}.chv{color:#cbd5e1;transit
   <button data-v="scan"><svg viewBox="0 0 24 24"><path d="M4 7V5h3M17 5h3v2M20 17v2h-3M7 19H4v-2M7 9v6M10 9v6M13 9v6M16 9v6"/></svg>Escanear</button>
   <button data-v="av"><svg viewBox="0 0 24 24"><path d="M4 19h16M6 16l4-5 3 3 5-7"/></svg>Avance</button>
   <button data-v="rep"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Reportes</button>
+  <button data-v="bajo"><svg viewBox="0 0 24 24"><path d="M4 5v14M7 5v14M10 5v9M13 5v9M16 5v14M20 5v14M10 18h3"/></svg>Stock bajo</button>
   <button data-v="hist" style="display:none"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>Historial</button>
   <button data-v="more"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Más</button>
 </nav>
@@ -450,12 +452,12 @@ function aisleOfClass(c){return S.aisles().filter(a=>a.active!==false&&a.cats.in
 /* ================= navegación ================= */
 let VIEW='home';
 const NAVOF={hist:'av',prod:'more',ais:'more',users:'more',san:'more'};
-const TITLES={more:'Más',qhome:'Revisar',qscan:'Revisar fechas',qalert:'Alertas de retiro',qhist:'Historial calidad',qauda:'Inspección',qret:'Consultador',qaud:'Status de avance',qvida:'Tiempo de vida',dhome:'Donaciones',dscan:'Solicitud de donación',dhist:'Historial donaciones',mode:'MiGondola',home:'Inicio',scan:'Escanear',hist:'Historial',av:'Avance',rep:'Reportes',prod:'Productos',ais:'Pasillos',users:'Usuarios'};
+const TITLES={bajo:'Stock bajo',more:'Más',qhome:'Revisar',qscan:'Revisar fechas',qalert:'Alertas de retiro',qhist:'Historial calidad',qauda:'Inspección',qret:'Consultador',qaud:'Status de avance',qvida:'Tiempo de vida',dhome:'Donaciones',dscan:'Solicitud de donación',dhist:'Historial donaciones',mode:'MiGondola',home:'Inicio',scan:'Escanear',hist:'Historial',av:'Avance',rep:'Reportes',prod:'Productos',ais:'Pasillos',users:'Usuarios'};
 let HSTK=[],GARGS=[],GBACK=false;
 function goBack(){if(VIEW==='scan'&&!REC&&!/¿Qué pasillo/.test($('#main').textContent)||VIEW==='scan'&&REC&&!REC.open){REC=null;GBACK=true;go('scan');GBACK=false;return;}const h=HSTK.pop();GBACK=true;if(h)go(h[0],...h[1]);else go(MODE==='cal'?'qhome':MODE==='don'?'dhome':'home');GBACK=false;}
 function go(v,...args){{const AD=!!(ME&&isAdmin());if(v==='qauda'||(v==='qaud'&&!AD))v='qret';const nb=document.querySelector('#nav [data-v="av"]');if(nb)nb.style.display=AD?'':'none';const nr=document.querySelector('#nav [data-v="rep"]');if(nr)nr.style.display=AD?'':'none';const nh=document.querySelector('#nav [data-v="hist"]');if(nh)nh.style.display=AD?'none':'';if(v==='av'&&!(ME&&isAdmin()))v='home';}if(!GBACK&&VIEW&&!(VIEW===v&&!args.length&&!GARGS.length)&&VIEW!=='mode'){HSTK.push([VIEW,GARGS]);if(HSTK.length>30)HSTK.shift();}if(v==='mode')HSTK=[];GARGS=args.filter(a=>typeof a!=='object'||(a&&!a.rec&&!a.aisle));if((VIEW==='scan'||VIEW==='qscan')&&v!==VIEW)camOff();$$('#navQ button').forEach(b=>b.classList.toggle('on',b.dataset.q===v));$$('#navD button').forEach(b=>b.classList.toggle('on',b.dataset.d===v));$('#fs').classList.add('hide');$('#toasts').innerHTML='';VIEW=v;const _ad=!!(ME&&isAdmin());const nv=!_ad&&v==='hist'?'hist':!_ad&&v==='rep'?'more':NAVOF[v]||v;$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===nv));
   $('#hBack').classList.toggle('hide',['home','qhome','qret','dhome','mode'].includes(v));$('#crumb').textContent=TITLES[v]||'MiGondola';document.title='MiGondola — '+(TITLES[v]||'');window.scrollTo(0,0);
-  ({qauda:audAisle,qret:vQRet,qaud:vQAud,qvida:vQVida,dhome:vDHome,dscan:vDScan,dhist:vDHist,mode:vMode,qhome:vQHome,qscan:vQScan,qalert:vQAlert,qhist:vQHist,home:vHome,scan:vScan,hist:vHist,av:vAv,rep:vRep,prod:vProd,san:vSan,ais:vAis,users:vUsers,more:vMore})[v](...args);}
+  ({qauda:audAisle,qret:vQRet,qaud:vQAud,qvida:vQVida,dhome:vDHome,dscan:vDScan,dhist:vDHist,mode:vMode,qhome:vQHome,qscan:vQScan,qalert:vQAlert,qhist:vQHist,home:vHome,scan:vScan,hist:vHist,av:vAv,rep:vRep,prod:vProd,san:vSan,ais:vAis,users:vUsers,more:vMore,bajo:vBajo})[v](...args);}
 document.addEventListener('click',e=>{if(e.target.closest('#avHist'))go('hist');});
 $$('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));$$('#navQ button').forEach(b=>b.onclick=()=>{if(b.dataset.q==='qhome'&&QREV&&QREV.open){qScanUI();return;}go(b.dataset.q);});$$('#navD button').forEach(b=>b.onclick=()=>go(b.dataset.d));$('#hMode').onclick=()=>{camOff();go('mode');};$('#hBack').onclick=()=>{camOff();goBack();};
 $('#hOut').onclick=()=>{camOff();$('#fs').classList.add('hide');ME=null;LS.set('me',null);showLogin();};
@@ -1509,7 +1511,10 @@ function bjOpen(sku){const L=bjVisible();BJV.i=Math.max(0,sku?L.findIndex(x=>x.s
   e.addEventListener('touchstart',ev=>{BJV.x0=ev.touches[0].clientX;BJV.y0=ev.touches[0].clientY;},{passive:true});
   e.addEventListener('touchend',ev=>{if(BJV.x0===null)return;const dx=ev.changedTouches[0].clientX-BJV.x0,dy=ev.changedTouches[0].clientY-BJV.y0;BJV.x0=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)bjMove(dx<0?1:-1);});}
   e.hidden=false;document.body.style.overflow='hidden';bjPaint();}
-function bjClose(){const e=$('#bjv');if(e){e.hidden=true;e.remove();}document.body.style.overflow='';repBody();}
+function vBajo(){BJV.i=0;$('#main').innerHTML='<div id="bjv" class="bjv inl"></div>';bjSwipe($('#bjv'));bjPaint();}
+function bjSwipe(e){e.addEventListener('touchstart',ev=>{BJV.x0=ev.touches[0].clientX;BJV.y0=ev.touches[0].clientY;},{passive:true});
+  e.addEventListener('touchend',ev=>{if(BJV.x0===null)return;const dx=ev.changedTouches[0].clientX-BJV.x0,dy=ev.changedTouches[0].clientY-BJV.y0;BJV.x0=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)bjMove(dx<0?1:-1);});}
+function bjClose(){if(VIEW==='bajo'){go('home');return;}const e=$('#bjv');if(e){e.hidden=true;e.remove();}document.body.style.overflow='';repBody();}
 function bjMove(d){const n=BJV.i+d;if(n<0||n>=bjVisible().length)return;BJV.i=n;bjPaint();}
 function bjPaint(){const L=bjVisible(),n=L.length;if(BJV.i>=n)BJV.i=Math.max(0,n-1);const p=L[BJV.i];
   const sel=`<div class="bc-sel"><select id="bjA" aria-label="Pasillo"><option value="">Todos los pasillos</option>${S.aisles().filter(a=>a.active!==false).map(a=>`<option value="${a.id}" ${RA2===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></div>`;
