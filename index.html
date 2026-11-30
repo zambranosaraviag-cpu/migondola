@@ -1081,7 +1081,15 @@ function nfPick(k){const g=NFG.find(x=>x[0]===k);const D=nfDeps(k);
   $('#main').innerHTML=`<h1 style="font-size:22px">${g[2]} ${g[1]}</h1><div class="sub">Elige el departamento que vas a escanear.</div>
   <div class="card" style="padding:4px 14px;margin-top:10px">${D.map((d,i)=>{const o=nfOpen(d.cls);return `<div class="act" data-nd="${i}"><div class="ic ${o?'y':'g'}">${o?'📷':g[2]}</div><div class="grow"><div class="t">${esc(short(d.dep))}</div><div class="s">${d.cls.length} clase(s) · ${fmt(d.n)} productos${o?' · <b style="color:#c2410c">en proceso</b>':''}</div></div><div class="ch">›</div></div>`;}).join('')||'<div class="empty">Sin productos activos en esta división.</div>'}</div>
   <div class="row" style="margin-top:12px"><button class="btn" id="nfBack">Volver</button></div>`;
-  $('#nfBack').onclick=()=>go('scan');$$('[data-nd]').forEach(e=>e.onclick=()=>nfDep(g,D[+e.dataset.nd]));}
+  $('#nfBack').onclick=()=>go('scan');$$('[data-nd]').forEach(e=>e.onclick=()=>nfSub(g,D[+e.dataset.nd]));}
+function nfSub(g,d){const set=new Set(d.cls);const m=new Map();for(const x of PR){if(!x.act||XSET.has(x.sku)||!set.has(x.cla))continue;let o=m.get(x.sub);if(!o)m.set(x.sub,o={dep:x.sub,cls:new Set(),n:0});o.cls.add(x.cla);o.n++;}
+  const SB=[...m.values()].map(o=>({...o,cls:srt([...o.cls])})).sort((a,b)=>String(a.dep).localeCompare(String(b.dep)));
+  const row=(i,ic,t,s,o)=>`<div class="act" data-ns="${i}"><div class="ic ${o?'y':'g'}">${o?'📷':ic}</div><div class="grow"><div class="t">${t}</div><div class="s">${s}${o?' · <b style="color:#c2410c">en proceso</b>':''}</div></div><div class="ch">›</div></div>`;
+  $('#main').innerHTML=`<h1 style="font-size:22px">${g[2]} ${esc(short(d.dep))}</h1><div class="sub">¿Todo el departamento o un subdepartamento?</div>
+  <div class="card" style="padding:4px 14px;margin-top:10px">${row(-1,'✓','<b>Todo el departamento</b>',`${SB.length} subdepartamento(s) · ${fmt(d.n)} productos`,nfOpen(d.cls))}</div>
+  <div class="sec">Subdepartamentos</div><div class="card" style="padding:4px 14px">${SB.map((s,i)=>row(i,g[2],esc(short(s.dep)),`${s.cls.length} clase(s) · ${fmt(s.n)} productos`,nfOpen(s.cls))).join('')}</div>
+  <div class="row" style="margin-top:12px"><button class="btn" id="nfBack">Volver</button></div>`;
+  $('#nfBack').onclick=()=>nfPick(g[0]);$$('[data-ns]').forEach(e=>e.onclick=()=>{const i=+e.dataset.ns;nfDep(g,i<0?d:SB[i]);});}
 const nfOpen=cls=>{const L=new Set(cls);return S.recs().find(r=>r.open&&r.userId===ME.id&&r.grp==='dep'&&r.classes.some(c=>L.has(c)));};
 function nfDep(g,d,aid){const A=S.aisles().filter(a=>a.active!==false);const by=new Map();for(const c of d.cls){const a=A.find(a=>a.cats.includes(c));const id=a?a.id:'';if(!by.has(id))by.set(id,{a,cls:[]});by.get(id).cls.push(c);}
   let W=[...by.values()];const nA=by.get('');if(nA&&W.length>1){W=W.filter(w=>w!==nA);const big=W.reduce((b,w)=>w.cls.length>b.cls.length?w:b,W[0]);big.cls.push(...nA.cls);}if(W.length>1&&aid===undefined){
