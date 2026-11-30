@@ -1087,9 +1087,13 @@ function nfSub(g,d){const set=new Set(d.cls);const m=new Map();for(const x of PR
   const row=(i,ic,t,s,o)=>`<div class="act" data-ns="${i}"><div class="ic ${o?'y':'g'}">${o?'📷':ic}</div><div class="grow"><div class="t">${t}</div><div class="s">${s}${o?' · <b style="color:#c2410c">en proceso</b>':''}</div></div><div class="ch">›</div></div>`;
   $('#main').innerHTML=`<h1 style="font-size:22px">${g[2]} ${esc(short(d.dep))}</h1><div class="sub">¿Todo el departamento o un subdepartamento?</div>
   <div class="card" style="padding:4px 14px;margin-top:10px">${row(-1,'✓','<b>Todo el departamento</b>',`${SB.length} subdepartamento(s) · ${fmt(d.n)} productos`,nfOpen(d.cls))}</div>
-  <div class="sec">Subdepartamentos</div><div class="card" style="padding:4px 14px">${SB.map((s,i)=>row(i,g[2],esc(short(s.dep)),`${s.cls.length} clase(s) · ${fmt(s.n)} productos`,nfOpen(s.cls))).join('')}</div>
+  <div class="sec">O marca uno o varios subdepartamentos</div><div class="card" style="padding:4px 14px">${SB.map((s,i)=>`<label class="act" style="cursor:pointer"><input type="checkbox" data-nk="${i}" style="width:22px;height:22px;flex:none;accent-color:var(--nv)"><div class="grow"><div class="t">${esc(short(s.dep))}</div><div class="s">${s.cls.length} clase(s) · ${fmt(s.n)} productos${nfOpen(s.cls)?' · <b style="color:#c2410c">en proceso</b>':''}</div></div></label>`).join('')}</div>
+  <button class="btn pri" id="nfGo" style="width:100%;margin-top:10px" disabled>Marca los subdepartamentos</button>
   <div class="row" style="margin-top:12px"><button class="btn" id="nfBack">Volver</button></div>`;
-  $('#nfBack').onclick=()=>nfPick(g[0]);$$('[data-ns]').forEach(e=>e.onclick=()=>{const i=+e.dataset.ns;nfDep(g,i<0?d:SB[i]);});}
+  $('#nfBack').onclick=()=>nfPick(g[0]);$$('[data-ns]').forEach(e=>e.onclick=()=>nfDep(g,d));
+  const sel=()=>$$('[data-nk]').filter(c=>c.checked).map(c=>SB[+c.dataset.nk]);
+  $$('[data-nk]').forEach(c=>c.onchange=()=>{const L=sel();const b=$('#nfGo');b.disabled=!L.length;b.textContent=L.length?`Empezar con ${L.length} subdepartamento(s) · ${fmt(L.reduce((s,x)=>s+x.n,0))} productos`:'Marca los subdepartamentos';});
+  $('#nfGo').onclick=()=>{const L=sel();if(!L.length)return;if(L.length===SB.length)return nfDep(g,d);nfDep(g,L.length===1?L[0]:{dep:L.map(x=>short(x.dep)).join(' + '),cls:srt([...new Set(L.flatMap(x=>x.cls))]),n:L.reduce((s,x)=>s+x.n,0)});};}
 const nfOpen=cls=>{const L=new Set(cls);return S.recs().find(r=>r.open&&r.userId===ME.id&&r.grp==='dep'&&r.classes.some(c=>L.has(c)));};
 function nfDep(g,d,aid){const A=S.aisles().filter(a=>a.active!==false);const by=new Map();for(const c of d.cls){const a=A.find(a=>a.cats.includes(c));const id=a?a.id:'';if(!by.has(id))by.set(id,{a,cls:[]});by.get(id).cls.push(c);}
   let W=[...by.values()];const nA=by.get('');if(nA&&W.length>1){W=W.filter(w=>w!==nA);const big=W.reduce((b,w)=>w.cls.length>b.cls.length?w:b,W[0]);big.cls.push(...nA.cls);}if(W.length>1&&aid===undefined){
