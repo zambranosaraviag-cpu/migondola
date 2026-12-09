@@ -1277,6 +1277,8 @@ function recText(r){const pnd=sortFalt(pendOf(r));let cur=null;
   for(const f of pnd){if(f.c!==cur){cur=f.c;t+=`\n_${short(cur)}_\n`;}t+=waLine(f.s,f.d,f.oh)+'\n';}
   const t0=Math.min(r.start||0,...tm.map(x=>x.start||Infinity)),t1=(r.end||Date.now())+60000;const aj=AJ.all().filter(a=>!a.done&&r.classes.includes(a.cla)&&a.ts>=t0&&a.ts<=t1);
   if(aj.length){t+=`\n📝 *Ajustes de stock (${aj.length})*\n`;for(const a of aj){const d=a.fis-a.oh;t+=waLine(a.sku,a.desc,a.oh)+`\n   Físico ${fmt(a.fis)} · Sistema ${fmt(a.oh)} · Ajustar ${d>0?'+':''}${fmt(d)}\n`;}}
+  const ng=PR.filter(x=>x.oh<0&&r.classes.includes(x.cla)&&!negExcl(x)&&!XSET.has(String(x.sku))).sort((a,b)=>String(a.cla).localeCompare(String(b.cla))||a.oh-b.oh);
+  if(ng.length){t+=`\n🔴 *OH negativos (${ng.length})*\n`;for(const x of ng)t+=waLine(x.sku,x.desc,x.oh)+'\n';}
   return t;}
 async function shareRec(r){return doShare(recText(r));}
 async function doShare(t){
