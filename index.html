@@ -1666,7 +1666,7 @@ function bjOpen(sku){BJV.list=null;BJV.neg=0;const L=bjVisible();BJV.i=Math.max(
   e.addEventListener('touchend',ev=>{if(BJV.x0===null)return;const dx=ev.changedTouches[0].clientX-BJV.x0,dy=ev.changedTouches[0].clientY-BJV.y0;BJV.x0=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)bjMove(dx<0?1:-1);});}
   e.hidden=false;document.body.style.overflow='hidden';bjPaint();}
 function vBajo(){BJV.i=0;BJV.list=null;BJV.neg=0;{const MA=myAisles();if(MA&&!RA2)RA2=[...MA][0];}$('#main').innerHTML='<div id="bjv" class="bjv inl"></div>';bjSwipe($('#bjv'));bjPaint();}
-function vNeg(){BJV.i=0;BJV.list=null;BJV.neg=1;$('#main').innerHTML='<div id="bjv" class="bjv inl"></div>';bjSwipe($('#bjv'));bjPaint();}
+function vNeg(){BJV.i=0;BJV.list=null;BJV.neg=1;{const MA=myAisles();if(MA&&!RA2)RA2=[...MA][0];}$('#main').innerHTML='<div id="bjv" class="bjv inl"></div>';bjSwipe($('#bjv'));bjPaint();}
 /* ================= GENERAR TIM (Disponibilidad) ================= */
 // El TIM cargado vive solo en este teléfono (LS 'tim'). La prof es la que MiGondola ya tiene (PR).
 const TIM_LIM=5,TIM_AREAS=[['PGC','PGC','J01–J02'],['PERECIBLES','Perecibles','J03–J07'],['NF','NF','J08–J11'],['TODAS','Todas','J01–J11']];
@@ -1850,7 +1850,7 @@ function bjClose(){if((VIEW==='bajo'||VIEW==='neg')&&!BJV.list){go('home');retur
 function bjMove(d){const n=BJV.i+d;if(n<0||n>=bjVisible().length)return;BJV.i=n;bjPaint();}
 function bjPaint(){const L=bjVisible(),n=L.length;if(BJV.i>=n)BJV.i=Math.max(0,n-1);const p=L[BJV.i];
   const sel=BJV.list?'':`<div class="bc-sel"><select id="bjA" aria-label="Pasillo"><option value="">Todos los pasillos</option>${S.aisles().filter(a=>a.active!==false).map(a=>`<option value="${a.id}" ${RA2===a.id?'selected':''}>${esc(dAis(a.name))}</option>`).join('')}</select></div>`;
-  const fila=(k,v,m)=>v?`<dt>${k}</dt><dd${m?' class="m"':''}>${esc(v)}</dd>`:'';const rv=VIEW==='bajo'&&!BJV.list&&!BJV.neg?bjRevBar(n):'';
+  const fila=(k,v,m)=>v?`<dt>${k}</dt><dd${m?' class="m"':''}>${esc(v)}</dd>`:'';const rv=(VIEW==='bajo'||VIEW==='neg')&&!BJV.list?bjRevBar(n):'';
   let h;if(!p)h=`<div class="bc-in">${sel}${rv}<div class="bc-top"><span class="bc-pos">0 / 0</span><span class="bc-grp"></span><button class="bc-x" id="bjX" aria-label="Cerrar">✕</button></div><div class="bc-empty">${BJV.list?'No hay productos en esta lista.':BJV.neg?'No hay productos con stock negativo en este pasillo.':'No hay productos con stock bajo o negativo en este pasillo.'}</div></div>`;
   else{const cb=bjCodigo(p.gtin,p.sku);
   h=`<div class="bc-in">${sel}${rv}
@@ -1865,19 +1865,20 @@ function bjPaint(){const L=bjVisible(),n=L.length;if(BJV.i>=n)BJV.i=Math.max(0,n
     <p class="bc-hint">Pistolea este código, ajústalo y pasa al siguiente.</p>
     <div class="bc-dock"><div class="bc-nav"><button class="bbtn ghost" id="bjAnt"${BJV.i?'':' disabled'}>◀ Anterior</button><button class="bbtn" id="bjSig"${BJV.i<n-1?'':' disabled'}>Siguiente ▶</button></div>${rv?`<div class="bc-rvs">${BJV.i>=n-1?bjRevBtn(n):''}</div>`:''}</div></div>`;}
   const e=$('#bjv');e.innerHTML=h;bjDock(e);$('#bjX').onclick=bjClose;const a=$('#bjAnt');if(a)a.onclick=()=>bjMove(-1);const s=$('#bjSig');if(s)s.onclick=()=>bjMove(1);
-  const bA=$('#bjA');if(bA)bA.onchange=ev=>{RA2=ev.target.value;BJV.i=0;bjPaint();};const rb=$('#bjRv');if(rb)rb.onclick=()=>bjRevMark(n);const rp=$('#bjRp');if(rp)rp.onclick=()=>{tRepToggle(tRk(p));bjPaint();};const rh=$('#bjRh');if(rh)rh.onclick=bjRevHist;}
+  const bA=$('#bjA');if(bA)bA.onchange=ev=>{RA2=ev.target.value;BJV.i=0;bjPaint();};const rb=$('#bjRv');if(rb)rb.onclick=()=>bjRevMark(n);const rp=$('#bjRp');if(rp)rp.onclick=()=>{tRepToggle(tRk(p));bjPaint();};const rh=$('#bjRh');if(rh)rh.onclick=()=>bjRevHist(bjRT());}
+const bjRt=x=>x.t||'bajo',bjRT=()=>VIEW==='neg'||BJV.neg?'neg':'bajo';
 function bjRevBar(n){const H=`<a id="bjRh">Historial</a>`;if(!RA2)return `<div class="bjrv"><span>Elige tu pasillo para marcarlo como <b>revisado</b>.</span>${H}</div>`;
-  const d=dayStr(Date.now()),L=BR.all().filter(x=>x.day===d&&x.aisleId===RA2);
+  const d=dayStr(Date.now()),L=BR.all().filter(x=>x.day===d&&x.aisleId===RA2&&bjRt(x)===bjRT());
   return `<div class="bjrv">${L.length?`<span class="ok">✓ Revisado hoy por ${L.map(x=>esc(x.userName.split(' ')[0])+' '+new Date(x.ts).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',hour12:false})).join(', ')}</span>`:'<span>Al llegar al último producto podrás marcar el pasillo como <b>revisado</b>.</span>'}${H}</div>`;}
 function bjRevBtn(n){if(!RA2)return `<div class="bc-rvm">Elige tu pasillo arriba para marcarlo como revisado.</div>`;const d=dayStr(Date.now());
-  if(BR.all().some(x=>x.day===d&&x.aisleId===RA2&&x.userId===ME.id))return `<div class="bc-rvm ok">✓ Ya marcaste este pasillo como revisado hoy</div>`;
+  if(BR.all().some(x=>x.day===d&&x.aisleId===RA2&&x.userId===ME.id&&bjRt(x)===bjRT()))return `<div class="bc-rvm ok">✓ Ya marcaste este pasillo como revisado hoy</div>`;
   const a=S.aisles().find(x=>x.id===RA2);return `<button class="bbtn rvb" id="bjRv">✓ Revisado · ${esc(a?dAis(a.name):'pasillo')}</button>`;}
 // fija Anterior/Siguiente sobre la barra de abajo y deja espacio para que nada quede tapado
 function bjDock(e){const k=e.querySelector('.bc-dock');if(!k)return;const inl=e.classList.contains('inl'),nv=$('#nav');k.style.bottom=(inl&&nv?nv.offsetHeight:0)+'px';
   const bi=e.querySelector('.bc-in');if(bi)bi.style.paddingBottom=(k.offsetHeight+16+(inl?0:0))+'px';}
-function bjRevMark(n){const a=S.aisles().find(x=>x.id===RA2);if(!a)return;const d=dayStr(Date.now());const L=BR.all().filter(x=>!(x.day===d&&x.aisleId===a.id&&x.userId===ME.id));
-  L.unshift({id:d+'|'+a.id+'|'+ME.id,day:d,aisleId:a.id,aisleName:a.name,userId:ME.id,userName:ME.name,ts:Date.now(),n});BR.set(L);toast('✓ '+dAis(a.name)+' revisado','ok');bjPaint();}
-function bjRevHist(){const R=BR.all(),A=S.aisles().filter(a=>a.active!==false).sort((x,y)=>aNum(x)-aNum(y)),U=S.users().filter(u=>!u.off);const MA=myAisles();
+function bjRevMark(n){const a=S.aisles().find(x=>x.id===RA2);if(!a)return;const d=dayStr(Date.now());const T=bjRT();const L=BR.all().filter(x=>!(x.day===d&&x.aisleId===a.id&&x.userId===ME.id&&bjRt(x)===T));
+  L.unshift({id:d+'|'+a.id+'|'+ME.id+(T==='neg'?'|neg':''),t:T,day:d,aisleId:a.id,aisleName:a.name,userId:ME.id,userName:ME.name,ts:Date.now(),n});BR.set(L);toast('✓ '+dAis(a.name)+(T==='neg'?' (negativos)':'')+' revisado','ok');bjPaint();}
+function bjRevHist(T){T=T||'bajo';const R=BR.all().filter(x=>bjRt(x)===T),A=S.aisles().filter(a=>a.active!==false).sort((x,y)=>aNum(x)-aNum(y)),U=S.users().filter(u=>!u.off);const MA=myAisles();
   const first=R.length?R.reduce((m,x)=>x.day<m?x.day:m,R[0].day):dayStr(Date.now());const days=[];for(let i=0;i<14;i++){const d=dayStr(Date.now()-i*864e5);if(d<first)break;days.push(d);}
   const resp=a=>U.filter(u=>(u.aisles||[]).includes(a.id)).map(u=>u.name.split(' ')[0]);
   const AA=A.filter(a=>!MA||MA.has(a.id));
@@ -1885,8 +1886,8 @@ function bjRevHist(){const R=BR.all(),A=S.aisles().filter(a=>a.active!==false).s
     const who=U.filter(u=>(u.aisles||[]).length&&(!MA||u.id===ME.id)).map(u=>{const ok=RD.some(x=>x.userId===u.id);return `<span style="display:inline-block;margin:2px 8px 2px 0;color:${ok?'#15803d':'#b91c1c'};font-weight:600">${ok?'✓':'✗'} ${esc(u.name.split(' ')[0])}</span>`;}).join('');
     return `<details class="rvd"${d===days[0]?' open':''}><summary style="cursor:pointer;font-weight:700">${d===dayStr(Date.now())?'Hoy':fdate(d)} · ${done}/${AA.length} pasillos revisados</summary>${who?`<div style="margin:6px 0">${who}</div>`:''}
     ${AA.map(a=>{const L=RD.filter(x=>x.aisleId===a.id);const rs=resp(a);return `<div class="rvl"><span class="n">${esc(dAis(a.name))}</span>${L.length?`<span style="color:#15803d;font-weight:600">✓ ${L.map(x=>esc(x.userName.split(' ')[0])+' '+new Date(x.ts).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',hour12:false})).join(', ')}</span>`:`<span style="color:#b91c1c;font-weight:600">✗ Sin revisar${rs.length?' ('+esc(rs.join(', '))+')':''}</span>`}</div>`;}).join('')}</details>`;}).join('');
-  const sh=sheet(`<h2>Historial de Stock bajo</h2><div class="sub">Quién marcó cada pasillo como revisado (últimos 14 días). Entre paréntesis, los responsables del pasillo.</div>${isAdmin()&&R.length?'<button class="btn sm" id="rvCsv" style="margin:8px 0">⇣ CSV</button>':''}<div>${body||'<div class="empty">Aún nadie marcó un pasillo como revisado.</div>'}</div>`);
-  const c=sh.querySelector('#rvCsv');if(c)c.onclick=()=>csvDownload('stock_bajo_revisados.csv',[['Fecha','Hora','Pasillo','Revisó','Productos en lista'],...R.map(x=>[fdate(x.day),new Date(x.ts).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',hour12:false}),dAis(x.aisleName),x.userName,x.n??''])]);}
+  const sh=sheet(`<div class="chips" style="margin-bottom:6px"><button class="chip ${T==='bajo'?'on':''}" data-rvt="bajo">Stock bajo</button><button class="chip ${T==='neg'?'on':''}" data-rvt="neg">Negativos</button></div><h2>Historial de ${T==='neg'?'Negativos':'Stock bajo'}</h2><div class="sub">Quién marcó cada pasillo como revisado (últimos 14 días). Entre paréntesis, los responsables del pasillo.</div>${isAdmin()&&R.length?'<button class="btn sm" id="rvCsv" style="margin:8px 0">⇣ CSV</button>':''}<div>${body||'<div class="empty">Aún nadie marcó un pasillo como revisado.</div>'}</div>`);
+  sh.querySelectorAll('[data-rvt]').forEach(b=>b.onclick=()=>{sh.remove();bjRevHist(b.dataset.rvt);});const c=sh.querySelector('#rvCsv');if(c)c.onclick=()=>csvDownload((T==='neg'?'negativos':'stock_bajo')+'_revisados.csv',[['Fecha','Hora','Pasillo','Revisó','Productos en lista'],...R.map(x=>[fdate(x.day),new Date(x.ts).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',hour12:false}),dAis(x.aisleName),x.userName,x.n??''])]);}
 document.addEventListener('keydown',e=>{const v=$('#bjv');if(!v||v.hidden)return;if(e.key==='ArrowRight'||e.key==='PageDown'){e.preventDefault();bjMove(1);}else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();bjMove(-1);}else if(e.key==='Escape')bjClose();});
 const negExcl=x=>/CONCESION|OPERADORES/.test(x.cla+' '+x.sub)||/GARANTIA EXTENDIDA/.test(x.dep);
 const divCode=d=>String(d||'').split('-')[0];
