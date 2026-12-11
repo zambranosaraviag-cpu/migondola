@@ -222,6 +222,12 @@ nav button.on{position:relative}nav button.on::before{content:"";position:absolu
 .bjrv .ok{color:#15803d;font-weight:700}.bjrv a{color:#2f5d7c;font-weight:600;cursor:pointer;margin-left:auto;text-decoration:underline}
 .rvd{border-top:1px solid #eef0f3;padding:8px 0}.rvd:first-child{border-top:0}.rvl{display:flex;gap:8px;font-size:13px;padding:3px 0}.rvl .n{flex:1;min-width:0}
 
+.bjv .bc-dock{position:fixed;left:0;right:0;bottom:0;z-index:29;background:var(--bg);border-top:1px solid var(--line);padding:10px max(14px,calc((100vw - 640px)/2)) calc(10px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}
+.bjv:not(.inl) .bc-dock{z-index:51}
+.bjv .bc-rvs{height:52px;display:flex;align-items:stretch}.bjv .bc-rvs>*{flex:1}
+.bjv .rvb{background:#05be50!important;color:#fff!important;font-size:1.05rem;min-height:0;height:52px;width:100%}
+.bjv .bc-rvm{display:flex;align-items:center;justify-content:center;text-align:center;font-size:.9rem;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:6px 10px}.bjv .bc-rvm.ok{color:#15803d;font-weight:700;border-color:#86efac;background:#f0fdf4}
+
 /* Vista de a uno con código de barras (igual al Generador TIM) */
 .bjv{--bg:#eef1f4;--surface:#fff;--ink:#17212b;--muted:#5a6876;--line:#d3dae1;--accent:#e8a317;--accent-ink:#3b2a00;--steel:#2f5d7c;--steel-soft:#e3edf4;--bad:#b3261e;--bad-soft:#fbe7e5;
  --fd:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;--fb:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--fm:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
@@ -236,7 +242,7 @@ nav button.on{position:relative}nav button.on::before{content:"";position:absolu
 .bjv .bc-x{font:inherit;font-weight:600;min-width:44px;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
 .bjv .bc-card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:12px}
 .bjv .bc-code{background:#fff;border-radius:6px;padding:14px 10px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid var(--line)}
-.bjv .bc-code svg{display:block;width:100%;max-width:520px;height:clamp(110px,24vh,180px)}
+.bjv .bc-code svg{display:block;width:100%;max-width:520px;height:clamp(90px,17vh,150px)}
 .bjv .bc-num{font-family:var(--fm);font-size:1.35rem;font-weight:500;letter-spacing:.12em;color:#000}
 .bjv .bc-tipo{font-size:.7rem;color:#555;text-transform:uppercase;letter-spacing:.08em}
 .bjv .bc-nocode{color:var(--bad);font-weight:600;padding:30px 0;text-align:center}
@@ -1856,13 +1862,19 @@ function bjPaint(){const L=bjVisible(),n=L.length;if(BJV.i>=n)BJV.i=Math.max(0,n
         <div><div class="oh${p.oh<0||p.oh==='NUEVO'?' neg':''}"><span class="k">OH</span><span class="v">${typeof p.oh==='number'?ohF(p.oh):esc(p.oh)}</span></div>${p.ing!=null?`<div class="oh" style="background:#dcfce7;margin-top:6px"><span class="k">Ingresa</span><span class="v" style="color:#15803d">${fmt(p.ing)}</span></div>`:''}</div></div>
     ${p.olpn!=null?`<button class="bbtn ${tRep()[tRk(p)]?'':'ghost'}" id="bjRp" style="width:100%;min-height:50px">${tRep()[tRk(p)]?'✓ Repuesto (toca para quitar)':'☐ Marcar como repuesto'}</button>`:''}
     </div>
-    <div class="bc-nav"><button class="bbtn ghost" id="bjAnt"${BJV.i?'':' disabled'}>◀ Anterior</button><button class="bbtn" id="bjSig"${BJV.i<n-1?'':' disabled'}>Siguiente ▶</button></div>
-    <p class="bc-hint">Pistolea este código, ajústalo y pasa al siguiente.</p></div>`;}
-  const e=$('#bjv');e.innerHTML=h;$('#bjX').onclick=bjClose;const a=$('#bjAnt');if(a)a.onclick=()=>bjMove(-1);const s=$('#bjSig');if(s)s.onclick=()=>bjMove(1);
+    <p class="bc-hint">Pistolea este código, ajústalo y pasa al siguiente.</p>
+    <div class="bc-dock"><div class="bc-nav"><button class="bbtn ghost" id="bjAnt"${BJV.i?'':' disabled'}>◀ Anterior</button><button class="bbtn" id="bjSig"${BJV.i<n-1?'':' disabled'}>Siguiente ▶</button></div>${rv?`<div class="bc-rvs">${BJV.i>=n-1?bjRevBtn(n):''}</div>`:''}</div></div>`;}
+  const e=$('#bjv');e.innerHTML=h;bjDock(e);$('#bjX').onclick=bjClose;const a=$('#bjAnt');if(a)a.onclick=()=>bjMove(-1);const s=$('#bjSig');if(s)s.onclick=()=>bjMove(1);
   const bA=$('#bjA');if(bA)bA.onchange=ev=>{RA2=ev.target.value;BJV.i=0;bjPaint();};const rb=$('#bjRv');if(rb)rb.onclick=()=>bjRevMark(n);const rp=$('#bjRp');if(rp)rp.onclick=()=>{tRepToggle(tRk(p));bjPaint();};const rh=$('#bjRh');if(rh)rh.onclick=bjRevHist;}
 function bjRevBar(n){const H=`<a id="bjRh">Historial</a>`;if(!RA2)return `<div class="bjrv"><span>Elige tu pasillo para marcarlo como <b>revisado</b>.</span>${H}</div>`;
   const d=dayStr(Date.now()),L=BR.all().filter(x=>x.day===d&&x.aisleId===RA2);
-  return `<div class="bjrv">${L.length?`<span class="ok">✓ Revisado hoy por ${L.map(x=>esc(x.userName.split(' ')[0])+' '+new Date(x.ts).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',hour12:false})).join(', ')}</span>`:''}${L.some(x=>x.userId===ME.id)?'':`<button class="rb" id="bjRv">✓ Revisado</button>`}${H}</div>`;}
+  return `<div class="bjrv">${L.length?`<span class="ok">✓ Revisado hoy por ${L.map(x=>esc(x.userName.split(' ')[0])+' '+new Date(x.ts).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',hour12:false})).join(', ')}</span>`:'<span>Al llegar al último producto podrás marcar el pasillo como <b>revisado</b>.</span>'}${H}</div>`;}
+function bjRevBtn(n){if(!RA2)return `<div class="bc-rvm">Elige tu pasillo arriba para marcarlo como revisado.</div>`;const d=dayStr(Date.now());
+  if(BR.all().some(x=>x.day===d&&x.aisleId===RA2&&x.userId===ME.id))return `<div class="bc-rvm ok">✓ Ya marcaste este pasillo como revisado hoy</div>`;
+  const a=S.aisles().find(x=>x.id===RA2);return `<button class="bbtn rvb" id="bjRv">✓ Revisado · ${esc(a?dAis(a.name):'pasillo')}</button>`;}
+// fija Anterior/Siguiente sobre la barra de abajo y deja espacio para que nada quede tapado
+function bjDock(e){const k=e.querySelector('.bc-dock');if(!k)return;const inl=e.classList.contains('inl'),nv=$('#nav');k.style.bottom=(inl&&nv?nv.offsetHeight:0)+'px';
+  const bi=e.querySelector('.bc-in');if(bi)bi.style.paddingBottom=(k.offsetHeight+16+(inl?0:0))+'px';}
 function bjRevMark(n){const a=S.aisles().find(x=>x.id===RA2);if(!a)return;const d=dayStr(Date.now());const L=BR.all().filter(x=>!(x.day===d&&x.aisleId===a.id&&x.userId===ME.id));
   L.unshift({id:d+'|'+a.id+'|'+ME.id,day:d,aisleId:a.id,aisleName:a.name,userId:ME.id,userName:ME.name,ts:Date.now(),n});BR.set(L);toast('✓ '+dAis(a.name)+' revisado','ok');bjPaint();}
 function bjRevHist(){const R=BR.all(),A=S.aisles().filter(a=>a.active!==false).sort((x,y)=>aNum(x)-aNum(y)),U=S.users().filter(u=>!u.off);const MA=myAisles();
