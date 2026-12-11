@@ -292,7 +292,7 @@ nav button.on{position:relative}nav button.on::before{content:"";position:absolu
   </div>
 </div>
 
-<header><button class="hb hide" id="hBack" title="Atrás">‹ Atrás</button><div class="crumb" id="crumb">MiGondola</div><span id="hSync" style="font-size:12px;cursor:pointer"></span><button class="out" id="hMode" style="margin-right:4px"></button><span class="role" id="hRole"></span><button class="out" id="hOut">Salir</button></header>
+<header><button class="hb hide" id="hBack" title="Atrás">‹ Atrás</button><div class="crumb" id="crumb">MiGondola</div><span id="hSync" style="font-size:12px;cursor:pointer"></span><button class="out" id="hMode" style="margin-right:4px"></button><span class="role" id="hRole"></span><button class="out" id="hFs" title="Sincronizar ahora" aria-label="Sincronizar ahora" style="margin-right:4px;font-size:16px;padding:4px 10px">⟳</button><button class="out" id="hOut">Salir</button></header>
 <main id="main"></main>
 
 <nav id="nav">
@@ -466,7 +466,7 @@ async function syncNow(){const url=syncUrl();if(!url||SYNCING)return;SYNCING=tru
 function applyRemote(items){const st=items.filter(x=>x.k==='d'&&x.id==='stock').sort((a,b)=>b.upd-a.upd)[0];if(st)applyStock(st);const D=LS.get('dirty',{});let ch=false;APPLYING=true;
   try{const GS={u:[S.users,S.setUsers],a:[S.aisles,S.setAisles],r:[S.recs,S.setRecs],l:[QS.lots,QS.setLots],q:[QS.revs,QS.setRevs],g:[()=>LS.get('qcfg',[]),x=>LS.set('qcfg',x)],j:[AJ.all,AJ.set],x:[XS.all,XS.set],n:[()=>DN.all(),x=>DN.set(x)],k:[()=>QS.aud(),x=>LS.set('qaud',x)],b:[BR.all,x=>LS.set('bjrev',x)],w:[TW.all,x=>{LS.set('timw',x);setTimeout(timApply,0);}],v:[TR.all,x=>LS.set('timrp',x)]};for(const k of['u','a','r','l','q','g','j','x','n','k','b','w','v']){const[get,set]=GS[k];const L=get();const m=new Map(L.map(x=>[x.id,x]));let c=false;
       for(const it of items){if(it.k!==k||D[k+'|'+it.id])continue;const cur=m.get(it.id);
-        if(it.del){if(cur&&(cur.upd||0)<=it.upd){m.delete(it.id);c=true;}}else if(!cur||(cur.upd||0)<it.upd){m.set(it.id,it.d);c=true;}}
+        if(it.del){if(cur&&(cur.upd||0)<=it.upd){m.delete(it.id);c=true;}}else if(!cur||(cur.upd||0)!==it.upd){m.set(it.id,it.d);c=true;}}
       if(c){let out=[...m.values()];if(k==='r'||k==='q')out.sort((a,b)=>b.start-a.start);if(k==='l')out.sort((a,b)=>b.created-a.created);if(k==='j'||k==='x')out.sort((a,b)=>b.ts-a.ts);if(k==='n')out.sort((a,b)=>b.created-a.created);if(k==='k'||k==='b')out.sort((a,b)=>b.ts-a.ts);set(out);ch=true;}}}finally{APPLYING=false;}
   if(ch){if(ME){const u=S.users().find(x=>x.id===ME.id);if(u)ME=u;}if(REC){const r=S.recs().find(x=>x.id===REC.id);if(r&&!(VIEW==='scan'&&REC.open))REC=r;}
     if(ME&&!$('#fs').classList.contains('hide'))return;if(QREV&&QREV.open){const q=QS.revs().find(x=>x.id===QREV.id);if(q)QREV=q;}if(ME&&VIEW==='bajo'&&!document.querySelector('.sheet'))bjPaint();if(ME&&VIEW==='tim'&&!document.querySelector('.sheet')&&!($('#bjv')&&!$('#bjv').hidden)){const y=window.scrollY;timBody();window.scrollTo(0,y);}if(ME&&['home','hist','av','rep','qhome','qalert','qhist','qret','qaud','dhome','dhist'].includes(VIEW)&&!document.querySelector('.sheet'))go(VIEW);if(!ME)showLogin();}}
@@ -539,6 +539,10 @@ function go(v,...args){{const AD=!!(ME&&isAdmin());if(v==='qauda'||(v==='qaud'&&
   ({qauda:audAisle,qret:vQRet,qaud:vQAud,qvida:vQVida,dhome:vDHome,dscan:vDScan,dhist:vDHist,mode:vMode,qhome:vQHome,qscan:vQScan,qalert:vQAlert,qhist:vQHist,home:vHome,scan:vScan,hist:vHist,av:vAv,rep:vRep,prod:vProd,san:vSan,ais:vAis,users:vUsers,more:vMore,bajo:vBajo,neg:vNeg,tim:vTim})[v](...args);}
 document.addEventListener('click',e=>{if(e.target.closest('#avHist'))go('hist');});
 $$('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));$$('#navQ button').forEach(b=>b.onclick=()=>{if(b.dataset.q==='qhome'&&QREV&&QREV.open){qScanUI();return;}go(b.dataset.q);});$$('#navD button').forEach(b=>b.onclick=()=>go(b.dataset.d));$('#hMode').onclick=()=>{camOff();go('mode');};$('#hBack').onclick=()=>{camOff();goBack();};
+async function forceSync(){if(!syncUrl())return toast('Sin conexión con la hoja','err');const b=$('#hFs');if(b){b.disabled=true;b.style.opacity=.5;}toast('Sincronizando con la hoja…','ok',3000);
+  let n=0;while(SYNCING&&n++<60)await new Promise(r=>setTimeout(r,500));LS.set('syncSince',0);LS.set('stkChk',0);await syncNow();
+  if(b){b.disabled=false;b.style.opacity=1;}try{await timApply();}catch(e){}if(SYNC_ERR)toast(SYNC_ERR,'err',6000);else{toast('✓ Sincronizado','ok');if(ME&&!document.querySelector('.sheet'))go(VIEW);}}
+$('#hFs').onclick=()=>{camOff();forceSync();};
 $('#hOut').onclick=()=>{camOff();$('#fs').classList.add('hide');ME=null;LS.set('me',null);showLogin();};
 function act(ic,cls,t,s,id,red){return `<div class="act" id="${id}"><div class="ic ${cls}">${ic}</div><div class="grow"><div class="t ${red?'red':''}">${t}</div>${s?`<div class="s">${s}</div>`:''}</div><div class="ch">›</div></div>`;}
 // selector de una o varias opciones (pedido del usuario 11-dic: que el colaborador decida si elige una o varias)
