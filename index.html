@@ -1663,7 +1663,12 @@ function vNeg(){BJV.i=0;BJV.list=null;BJV.neg=1;$('#main').innerHTML='<div id="b
 // El TIM cargado vive solo en este teléfono (LS 'tim'). La prof es la que MiGondola ya tiene (PR).
 const TIM_LIM=5,TIM_AREAS=[['PGC','PGC','J01–J02'],['PERECIBLES','Perecibles','J03–J07'],['NF','NF','J08–J11'],['TODAS','Todas','J01–J11']];
 const TIM_COLS=['J01','J02','Perecibles','J08','J09','J10','J11'];
-let TIMV='res',TIMQ='',TIML=[];
+let TIMV='pas',TIMQ='',TIML=[],TIMA=null;
+// pasillo de cada fila: por la clase (cats del pasillo); si es NUEVO, el pasillo con más clases de su Sub Dpto
+function tAisMap(){const A=S.aisles().filter(a=>a.active!==false),C=new Map(),SB=new Map();for(const a of A)for(const c of a.cats||[]){if(!C.has(c))C.set(c,a);const s=String(c).slice(0,7).toUpperCase();if(!SB.has(s))SB.set(s,new Map());const m=SB.get(s);m.set(a,(m.get(a)||0)+1);}
+  const S2=new Map();for(const[s,m]of SB)S2.set(s,[...m].sort((x,y)=>y[1]-x[1])[0][0]);return r=>(r.cla&&C.get(r.cla))||S2.get(String(r.sub).slice(0,7).toUpperCase())||null;}
+function timPasGroups(rows){const f=tAisMap();const by=new Map();for(const r of rows){const a=f(r);r.ais=a?dAis(a.name):'Sin pasillo';r.aisId=a?a.id:'';r.aisN=a?aNum(a):999;if(!by.has(r.aisId))by.set(r.aisId,{key:r.ais,id:r.aisId,n:r.aisN,rows:[]});by.get(r.aisId).rows.push(r);}
+  const G=[...by.values()].sort((a,b)=>a.n-b.n||tCmp(a.key,b.key));for(const g of G)g.rows.sort((a,b)=>tCmp(a.sub,b.sub)||tCmp(tCk(a),tCk(b))||tCmp(tPad(a.sku),tPad(b.sku))||a.n-b.n);return G;}
 const tNorm=v=>v==null?'':String(v).replace(/ /g,' ').trim().toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 function tClave(v){if(v==null)return '';if(typeof v==='number')return String(Math.round(v));let s=String(v).replace(/ /g,' ').trim();if(!s)return '';if(/^\d+$/.test(s))return s.replace(/^0+(?=\d)/,'');return s.toUpperCase();}
 function tNum(v){if(typeof v==='number')return v;const s=String(v??'').trim().replace(',','.');const n=Number(s);return s!==''&&isFinite(n)?n:0;}
@@ -1747,7 +1752,7 @@ const tRk=r=>r.tim+'|'+r.olpn+'|'+r.sku,tRep=()=>LS.get('timRep',{});
 function tItem(r,porLpn,grp,RP){const i=TIML.length;const ok=!!(RP||tRep())[tRk(r)];TIML.push(Object.assign({},r,{g:grp,div:grp}));
   const ohC=r.nuevo?'oh new':(r.oh<0?'oh neg':'oh'),ohT=r.nuevo?'NUEVO':ohF(r.oh);const ex=[];
   if(porLpn)ex.push(`<span><b>${esc(r.div)}</b> · ${esc(r.subNombre)}</span>`);if(r.cla)ex.push(`<span>${esc(short(r.cla))}</span>`);if(r.marca)ex.push(`<span>${esc(r.marca)}</span>`);if(r.prov)ex.push(`<span>${esc(r.prov)}</span>`);
-  ex.push(`<span>CP ${fmt(r.cp)}</span>`);if(!porLpn)ex.push(`<span>TIM ${esc(r.tim)} · oLPN ${esc(r.olpn)}</span>`);
+  ex.push(`<span>CP ${fmt(r.cp)}</span>`);if(!porLpn||porLpn==='pas')ex.push(`<span>TIM ${esc(r.tim)} · oLPN ${esc(r.olpn)}</span>`);
   return `<div class="tmi${ok?' rp':''}" data-ti="${i}"><button class="tck" data-rk="${esc(tRk(r))}" aria-label="Marcar repuesto" aria-pressed="${ok}">${ok?'✓':''}</button><div class="d">${esc(r.desc)}</div><div class="nums"><div class="${ohC}"><span class="k">OH</span><span class="v">${ohT}</span></div><div class="oh ing"><span class="k">Ingresa</span><span class="v">${fmt(r.ing)}</span></div></div>
    <div class="cd">SKU <b>${esc(r.sku)}</b>${r.gtin?' · Gtim '+esc(r.gtin):''}</div><div class="ex">${ex.join('')}</div>${ok?'<div class="rpl">✓ Repuesto</div>':''}</div>`;}
 function vTim(){const T=timGet(),A=timArea();TIML=[];
@@ -1759,7 +1764,7 @@ function vTim(){const T=timGet(),A=timArea();TIML=[];
   if(!PR.length)h+=`<div class="card" style="background:#fef3c7;border:1px solid #fcd34d;color:#92400e">Aún no hay PROF cargada en MiGondola: sin ella no se puede ver el OH.</div>`;
   if(!T){$('#main').innerHTML=h+`<div class="empty" style="padding:28px 10px">Aún no hay TIM cargado. Aquí verás la Hoja Resumen, el resumen por LPN, Perecibles y la cantidad por área.</div>`;timBind();return;}
   const R=timResumen(T,A),PE=timPer(T);
-  const tabs=[['res','Hoja Resumen',R.length],['lpn','Por LPN',R.length],['per','Perecibles todo',PE.length],['area','Cantidad por área','']];
+  const tabs=[['pas','Por pasillo',R.length],['res','Hoja Resumen',R.length],['lpn','Por LPN',R.length],['per','Perecibles todo',PE.length],['area','Cantidad por área','']];
   h+=`<div class="ttabs">${tabs.map(([k,l,n])=>`<button class="${TIMV===k?'on':''}" data-tv="${k}">${l}${n!==''?` <span>${n}</span>`:''}</button>`).join('')}</div>`;
   if(TIMV!=='area')h+=`<div class="row" style="gap:6px;margin:8px 0"><input class="inp grow" id="tQ" type="search" placeholder="Buscar SKU, descripción, oLPN o Sub Dpto" value="${esc(TIMQ)}" style="min-width:0"><button class="btn sm" id="tBar">Ver de a uno</button></div>`;
   h+=`<div class="row" style="gap:6px;margin:0 0 8px"><div class="grow"></div><button class="btn sm" id="tXls">⇣ Descargar Excel</button></div><div id="tOut"></div>`;
@@ -1775,6 +1780,13 @@ function timBody(){const T=timGet(),A=timArea(),o=$('#tOut');if(!T||!o)return;TI
     if(!PE.length)h+=`<div class="empty">Este TIM no trae líneas de J03 a J07.</div>`;
     for(const g of G){const gl='oLPN '+g.key;h+=`<div class="card tg"><div class="tgh"><span class="tag">oLPN</span><b>${esc(g.key)}</b><span class="m">${tRc(g.rows,RP)} · ${g.rows.length} SKU</span></div>${g.rows.map(r=>tItem(r,true,gl,RP)).join('')}</div>`;}
     o.innerHTML=h;timItems();return;}
+  if(TIMV==='pas'){const RP=tRep(),R=timResumen(T,A);const GA=timPasGroups(R);const MA=myAisles();if(TIMA===null)TIMA=MA?[...MA][0]:'';
+    const sel=`<select class="inp" id="tA" style="margin:0 0 8px"><option value="">Todos los pasillos (${GA.length})</option>${GA.map(g=>`<option value="${esc(g.id||'-')}" ${TIMA===(g.id||'-')?'selected':''}>${esc(g.key)} · ${g.rows.length} SKU</option>`).join('')}</select>`;
+    const G=GA.filter(g=>!TIMA||(g.id||'-')===TIMA).map(g=>Object.assign({},g,{rows:g.rows.filter(r=>tMatch(r,q))})).filter(g=>g.rows.length);
+    h+=sel+`<div class="sub" style="margin:0 2px 8px">${G.reduce((a,g)=>a+g.rows.length,0)} SKU con OH ≤ ${TIM_LIM} o NUEVO, ordenados por pasillo, Sub Dpto y clase. Repuestos: <b style="color:#15803d">${G.reduce((a,g)=>a+g.rows.filter(r=>RP[tRk(r)]).length,0)}</b>.</div>`;
+    if(!G.length)h+=`<div class="empty">No hay productos de este TIM para este pasillo.</div>`;
+    for(const g of G)h+=`<div class="card tg"><div class="tgh"><span class="tag">🛒</span><b>${esc(g.key)}</b><span class="m">${tRc(g.rows,RP)} · ${g.rows.length} SKU</span></div>${g.rows.map(r=>tItem(r,'pas',g.key,RP)).join('')}</div>`;
+    o.innerHTML=h;timItems();const s=$('#tA');if(s)s.onchange=e=>{TIMA=e.target.value;timBody();};return;}
   const RP=tRep(),R=timResumen(T,A),vis=R.filter(r=>tMatch(r,q)),porLpn=TIMV==='lpn',G=timGroups(vis,porLpn),nu=R.filter(r=>r.nuevo).length;
   h+=`<div class="sub" style="margin:0 2px 8px">Área <b>${esc(TIM_AREAS.find(a=>a[0]===A)[1])}</b>: <b>${R.length}</b> SKU con OH ≤ ${TIM_LIM} o nuevos (${nu} NUEVOS), en <b>${G.length}</b> ${porLpn?'oLPN':'Sub Dpto'}. Repuestos: <b style="color:#15803d">${R.filter(r=>RP[tRk(r)]).length} de ${R.length}</b>.${q?' Mostrando '+vis.length+' que coinciden.':''}</div>`;
   if(!R.length){const nA=T.lineas.filter(l=>tEnArea(l.sub,A)).length;h+=`<div class="empty">${nA?`El TIM trae ${fmt(nA)} líneas de esta área, pero todas tienen OH mayor a ${TIM_LIM}.`:'Este TIM no trae líneas de esta área.'}</div>`;}
@@ -1799,6 +1811,7 @@ function timExcel(){const T=timGet();if(!T)return;const A=timArea(),c=timPorArea
   const F=(rows,porLpn)=>timGroups(rows,porLpn).flatMap(g=>g.rows).map(r=>porLpn?[r.olpn,r.tim,r.div,r.subNombre,r.cla,r.prov,r.sku,r.gtin,r.desc,r.marca,r.cp,r.ing,r.oh]:[r.div,r.subNombre,r.tim,r.olpn,r.cla,r.prov,r.sku,r.gtin,r.desc,r.marca,r.cp,r.ing,r.oh]);
   const R=timResumen(T,A),PE=timPer(T);
   const S=[{name:'Cantidad por area',head:['',...TIM_COLS],rows:[['Cantidad Olpn',...c.a.map(x=>x.lpns.length)],['Unidades',...c.a.map(x=>x.unid)],['Cajas',...c.a.map(x=>Math.round(x.cajas*100)/100)],['# oLPN',...c.a.map(x=>x.lpns.join(', '))]]},
+    {name:'Por pasillo',head:['Pasillo',...H(false)],rows:timPasGroups(R).flatMap(g=>g.rows).map(r=>[r.ais,r.div,r.subNombre,r.tim,r.olpn,r.cla,r.prov,r.sku,r.gtin,r.desc,r.marca,r.cp,r.ing,r.oh])},
     {name:'Hoja Resumen',head:H(false),rows:F(R,false)},{name:'Resumen por LPN',head:H(true),rows:F(R,true)}];
   if(PE.length)S.push({name:'Perecibles todo',head:H(true),rows:F(PE,true)});
   const f=new File([xlsxBook(S)],'TIM_'+(T.tims[0]||'reporte')+'_'+A+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});dlFile(f);toast('Excel descargado','ok');}
