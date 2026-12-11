@@ -456,11 +456,11 @@ async function pullStock(){const url=syncUrl();if(!url)return toast('Sin conexiÃ
 document.addEventListener('click',e=>{if(e.target.closest('[data-pull]'))pullStock();});
 async function syncNow(){const url=syncUrl();if(!url||SYNCING)return;SYNCING=true;
   try{let stErr='';try{await pushStock();}catch(e){stErr=e.message;console.log('stock',e);}const D=LS.get('dirty',{});const keys=Object.keys(D).slice(0,40);
-    if(keys.length){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({items:keys.map(k=>D[k])})});const j=await r.json();chkJ(j);
+    if(keys.length){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({items:keys.map(k=>{const it=D[k];const u=Math.max(it.upd||0,Date.now()+LS.get('skew',0));return Object.assign({},it,{upd:u},it.d?{d:Object.assign({},it.d,{upd:u})}:{});})})});const j=await r.json();chkJ(j);
       const D2=LS.get('dirty',{});for(const k of keys)if(D2[k]&&D2[k].upd===D[k].upd)delete D2[k];LS.set('dirty',D2);}
-    let since=LS.get('syncSince',0);const pi=profInfo();if(pi&&pi.age>=1&&Date.now()-LS.get('stkChk',0)>3e5){LS.set('stkChk',Date.now());since=Math.min(since,Math.max(0,Math.min(LS.get('stockUpd',0),LS.get('stockSeen',0))-1));}
+    if(!LS.get('rs13',0)){LS.set('syncSince',0);LS.set('rs13',1);}let since=LS.get('syncSince',0);const pi=profInfo();if(pi&&pi.age>=1&&Date.now()-LS.get('stkChk',0)>3e5){LS.set('stkChk',Date.now());since=Math.min(since,Math.max(0,Math.min(LS.get('stockUpd',0),LS.get('stockSeen',0))-1));}
     const r=await fetch(url+(url.includes('?')?'&':'?')+'since='+since);const j=await r.json();chkJ(j);
-    if(j.items.length)applyRemote(j.items);LS.set('syncSince',Math.max(LS.get('syncSince',0),j.now-600000));SYNC_ERR=stErr?'No se pudo subir la PROF: '+stErr:'';LS.set('synced',1);
+    LS.set('skew',(j.now||Date.now())-Date.now());if(j.items.length)applyRemote(j.items);LS.set('syncSince',Math.max(LS.get('syncSince',0),j.now-600000));SYNC_ERR=stErr?'No se pudo subir la PROF: '+stErr:'';LS.set('synced',1);
     if(Object.keys(LS.get('dirty',{})).length)setTimeout(syncNow,500);
   }catch(e){SYNC_ERR='Sin conexiÃ³n con la hoja: '+e.message;}finally{SYNCING=false;syncBadge();}}
 function applyRemote(items){const st=items.filter(x=>x.k==='d'&&x.id==='stock').sort((a,b)=>b.upd-a.upd)[0];if(st)applyStock(st);const D=LS.get('dirty',{});let ch=false;APPLYING=true;
