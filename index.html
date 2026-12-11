@@ -541,6 +541,11 @@ document.addEventListener('click',e=>{if(e.target.closest('#avHist'))go('hist');
 $$('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));$$('#navQ button').forEach(b=>b.onclick=()=>{if(b.dataset.q==='qhome'&&QREV&&QREV.open){qScanUI();return;}go(b.dataset.q);});$$('#navD button').forEach(b=>b.onclick=()=>go(b.dataset.d));$('#hMode').onclick=()=>{camOff();go('mode');};$('#hBack').onclick=()=>{camOff();goBack();};
 $('#hOut').onclick=()=>{camOff();$('#fs').classList.add('hide');ME=null;LS.set('me',null);showLogin();};
 function act(ic,cls,t,s,id,red){return `<div class="act" id="${id}"><div class="ic ${cls}">${ic}</div><div class="grow"><div class="t ${red?'red':''}">${t}</div>${s?`<div class="s">${s}</div>`:''}</div><div class="ch">›</div></div>`;}
+// selector de una o varias opciones (pedido del usuario 11-dic: que el colaborador decida si elige una o varias)
+function mPick(title,opts,sel,done){const S0=new Set(sel||[]);const sh=sheet(`<h2>${esc(title)}</h2><div class="sub" style="margin:2px 0 8px">Marca una o varias. Sin marcar = todos.</div><div class="row" style="gap:6px;margin-bottom:6px"><button class="btn sm" id="mpAll">Marcar todos</button><button class="btn sm" id="mpNone">Quitar todos</button></div><div class="card" style="padding:4px 14px;max-height:55vh;overflow:auto">${opts.map((o,i)=>`<label class="act" style="cursor:pointer"><input type="checkbox" data-mp="${i}" ${S0.has(o.v)?'checked':''} style="width:22px;height:22px;flex:none;accent-color:var(--nv)"><div class="grow"><div class="t">${esc(o.t)}</div>${o.s?`<div class="s">${esc(o.s)}</div>`:''}</div></label>`).join('')}</div><div class="row" style="margin-top:12px"><div class="grow"></div><button class="btn pri" id="mpOk">Listo</button></div>`);
+  const B=[...sh.querySelectorAll('[data-mp]')];sh.querySelector('#mpAll').onclick=()=>B.forEach(x=>x.checked=true);sh.querySelector('#mpNone').onclick=()=>B.forEach(x=>x.checked=false);
+  sh.querySelector('#mpOk').onclick=()=>{let R=B.filter(x=>x.checked).map(x=>opts[+x.dataset.mp].v);if(R.length===opts.length)R=[];sh.remove();done(R);};return sh;}
+const mLbl=(sel,opts,all)=>{if(!sel||!sel.length)return all;const T=opts.filter(o=>sel.includes(o.v)).map(o=>o.t);return T.length<=2?T.join(' + '):T.length+' seleccionados';};
 function sheet(html){const e=document.createElement('div');e.className='sheet';e.innerHTML=`<div class="in"><button class="x">✕</button>${html}</div>`;document.body.appendChild(e);
   e.onclick=ev=>{if(ev.target===e||ev.target.classList.contains('x'))e.remove();};return e;}
 
@@ -671,12 +676,12 @@ function vQScan(){const A=S.aisles().filter(a=>a.active!==false);const open=QS.r
   $$('[data-qs]').forEach(e=>e.onclick=()=>{const a=A.find(x=>x.id===e.dataset.qs);const cls=srt(a.cats).filter(c=>CLS_CNT.get(c));
     $('#main').innerHTML=`<h1 style="font-size:22px">¿Qué vas a revisar?</h1><div class="sub">${esc(dAis(a.name))}</div>
     <label class="radio on" id="rAll"><input type="radio" name="sc" checked><div><b>Todo el pasillo</b></div></label>
-    <label class="radio" id="rOne"><input type="radio" name="sc"><div class="grow"><b>Solo una clase</b><label class="f">Clase</label><select class="sel" id="sCls" disabled>${cls.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div></label>
+    <div class="sec">O marca una o varias clases</div><div class="card" style="padding:4px 14px">${cls.map((c,i)=>`<label class="act" style="cursor:pointer"><input type="checkbox" data-qk="${i}" style="width:22px;height:22px;flex:none;accent-color:var(--nv)"><div class="grow"><div class="t">${esc(short(c))}</div><div class="s">${esc(c.split('-')[0])} · ${fmt(CLS_CNT.get(c)||0)} producto(s)</div></div></label>`).join('')}</div>
     <div class="row" style="margin-top:12px"><button class="btn" id="sBack">Volver</button><button class="btn pri" id="sGo">Empezar</button></div>`;
-    const upd=one=>{$('#rAll').classList.toggle('on',!one);$('#rOne').classList.toggle('on',one);$('#sCls').disabled=!one;};
-    $('#rAll').onclick=()=>upd(false);$('#rOne').onclick=()=>upd(true);$('#sBack').onclick=()=>go('qscan');
-    $('#sGo').onclick=()=>qStart(a,$('#rOne').classList.contains('on')?$('#sCls').value:null);});}
-function qStart(a,c){QREV={id:uid(),aisleId:a.id,aisleName:a.name,cls:c,classes:c?[c]:[...a.cats],userId:ME.id,userName:ME.name,start:Date.now(),end:null,open:true,seen:{},lots:0,upd:Date.now()};
+    const qk=()=>$$('[data-qk]').filter(x=>x.checked).map(x=>cls[+x.dataset.qk]);const upd=()=>{const n=qk().length;$('#rAll').classList.toggle('on',!n);$('#rAll').querySelector('input').checked=!n;$('#sGo').textContent=n?`Empezar (${n} marcada${n>1?'s':''})`:'Empezar con todo el pasillo';};upd();
+    $$('[data-qk]').forEach(x=>x.onchange=upd);$('#rAll').onclick=()=>{$$('[data-qk]').forEach(x=>x.checked=false);upd();};$('#sBack').onclick=()=>go('qscan');
+    $('#sGo').onclick=()=>{const K=qk();qStart(a,K.length?K:null);};});}
+function qStart(a,c){const CA=c?(Array.isArray(c)?c:[c]):null;QREV={id:uid(),aisleId:a.id,aisleName:a.name,cls:CA?(CA.length===1?CA[0]:CA.map(short).join(', ')):null,classes:CA?[...CA]:[...a.cats],userId:ME.id,userName:ME.name,start:Date.now(),end:null,open:true,seen:{},lots:0,upd:Date.now()};
   const R=QS.revs();R.unshift(QREV);QS.setRevs(R);VIEW='qscan';qScanUI(true);}
 function qDelRev(id,after){if(!confirm('¿Borrar esta revisión y las fechas cargadas en ella?'))return;camOff();QS.setRevs(QS.revs().filter(x=>x.id!==id));QS.setLots(QS.lots().filter(l=>l.revId!==id));if(QREV&&QREV.id===id)QREV=null;toast('Revisión borrada','ok');after();}
 function qSave(){QREV.upd=Date.now();const R=QS.revs();const i=R.findIndex(r=>r.id===QREV.id);if(i>=0)R[i]=QREV;else R.unshift(QREV);QS.setRevs(R);}
@@ -1231,19 +1236,18 @@ function chooseScope(aid,pl){const a=S.aisles().find(x=>x.id===aid);if(!a){go('s
   const TU=[];const gi=new Map();for(const c of TL){const sb=CLS_SUB.get(c)||'';const g=cgOf(c);const s=g?g.n:GRP_SUB.test(sb)&&!GRP_OUT.test(c)?sb:'';if(s){if(!gi.has(s)){gi.set(s,TU.length);TU.push({s,cg:g,cls:g?cgCls(a,g):[]});}if(!g)TU[gi.get(s)].cls.push(c);}else TU.push({cls:[c]});}
   const opU=L=>{const k=[...L].sort().join('|');return S.recs().find(r=>r.open&&r.userId===ME.id&&r.aisleId===aid&&[...r.classes].sort().join('|')===k);};
   const todayH=TU.length?`<div class="sec">Hoy toca en este pasillo (${TU.length})</div><div class="sub" style="margin:0 2px 6px">Toca una para escanear solo sus códigos.</div><div class="card" style="padding:4px 14px">${TU.map((u,i)=>{const ok=u.cls.every(dToday),o=opU(u.cls);const n=u.cls.reduce((s,c)=>s+(CLS_CNT.get(c)||0),0);return `<div class="act" data-tu="${i}"><div class="ic ${ok?'g':o?'y':'r'}" style="font-size:${ok?18:13}px;font-weight:800">${ok?'✓':o?'📷':'•'}</div><div class="grow"><div class="t">${esc(short(u.s||u.cls[0]))}</div><div class="s">${u.s?u.cls.length+' clases':esc(u.cls[0].split('-')[0])} · ${fmt(n)} productos${ok?' · <b style="color:var(--g)">hecha hoy</b>':o?' · <b style="color:#c2410c">en proceso</b>':''}</div></div><div class="ch">›</div></div>`;}).join('')}</div>`:'';
-  const cls=srt(a.cats).filter(c=>CLS_CNT.get(c));const isNF=cls.some(c=>/^J(0[3-7]|08|09|10|11)/.test(CLS_DIV.get(c)||''));const subs=new Map();for(const c of cls){const s=CLS_SUB.get(c)||'Otros';if(!subs.has(s))subs.set(s,[]);subs.get(s).push(c);}
+  const cls=srt(a.cats).filter(c=>CLS_CNT.get(c));const isNF=cls.some(c=>/^J(0[3-7]|08|09|10|11)/.test(CLS_DIV.get(c)||''));const subs=new Map();for(const c of cls){const s=CLS_SUB.get(c)||'Otros';if(!subs.has(s))subs.set(s,[]);subs.get(s).push(c);}const SBL=[...subs].sort((x,y)=>x[0].localeCompare(y[0]));const UL=unitsOf(cls);const ckR=(k,i,t,s)=>`<label class="act" style="cursor:pointer"><input type="checkbox" data-${k}="${i}" style="width:22px;height:22px;flex:none;accent-color:var(--nv)"><div class="grow"><div class="t">${t}</div><div class="s">${s}</div></div></label>`;
   $('#main').innerHTML=`<h1 style="font-size:22px">¿Qué vas a escanear?</h1><div class="sub">${esc(dAis(a.name))}${a.desc?' · '+esc(a.desc):''}</div>${todayH}
   ${TL.length?'<details class="card" id="sMore" style="margin-top:10px"><summary><b>Otras opciones</b> <span class="sub">(todo el pasillo u otra clase)</span></summary>':''}
   <label class="radio on" id="rAll"><input type="radio" name="sc" checked><div><b>Todo el pasillo</b><div class="sub">${fmt(planOf(a).length)} producto(s) en el plan</div></div></label>
-  ${isNF?`<label class="radio" id="rSub"><input type="radio" name="sc"><div class="grow"><b>Solo un subdepartamento</b><div class="sub">Un grupo de clases, por ejemplo todo Frutas o todo Juguetes</div>
-   <label class="f">Subdepartamento</label><select class="sel" id="sSub" disabled>${[...subs].sort((x,y)=>x[0].localeCompare(y[0])).map(([s,cs])=>`<option value="${esc(s)}">${esc(s)} · ${cs.length} clase(s) · ${fmt(cs.reduce((n,c)=>n+(CLS_CNT.get(c)||0),0))} producto(s)</option>`).join('')}</select></div></label>`:''}
-  <label class="radio" id="rOne"><input type="radio" name="sc"><div class="grow"><b>Solo una clase</b><div class="sub">${isNF?'Elige arriba el subdepartamento y aquí salen solo sus clases':'La recorrida compara únicamente esa clase del plan'}</div>
-   <label class="f">Clase</label><select class="sel" id="sCls" disabled>${unitsOf(cls).map(u=>`<option value="${esc(u.cls.join('|'))}">${u.s?esc(short(u.s))+' · '+u.cls.length+' clases':esc(u.cls[0])} · ${fmt(u.cls.reduce((s,c)=>s+(CLS_CNT.get(c)||0),0))} producto(s)</option>`).join('')}</select></div></label>
-  <div class="row" style="margin-top:12px"><button class="btn" id="sBack">Volver</button><button class="btn pri" id="sGo">Empezar a escanear</button></div>${TL.length?'</details><div class="row" style="margin-top:12px"><button class="btn" id="sBack2">Volver</button></div>':''}`;
-  $$('[data-tu]').forEach(e=>e.onclick=()=>planRec(aid,TU[+e.dataset.tu].cls));if($('#sBack2'))$('#sBack2').onclick=()=>go('scan');
-  let MD='all';const upd=m=>{MD=m;$('#rAll').classList.toggle('on',m==='all');if($('#rSub'))$('#rSub').classList.toggle('on',m==='sub');$('#rOne').classList.toggle('on',m==='one');$('#sCls').disabled=m!=='one';if($('#sSub'))$('#sSub').disabled=m==='all';};
-  $('#rAll').onclick=()=>upd('all');if($('#rSub'))$('#rSub').onclick=e=>{if(MD==='one'&&e.target.closest('#sSub'))return;upd('sub');};const fillCls=()=>{const ss=$('#sSub');if(!ss)return;const L=subs.get(ss.value)||[];$('#sCls').innerHTML=L.map(c=>`<option value="${esc(c)}">${esc(short(c))} · ${CLS_CNT.get(c)} producto(s)</option>`).join('');};if($('#sSub')){$('#sSub').onchange=fillCls;fillCls();}$('#rOne').onclick=()=>upd('one');$('#sBack').onclick=()=>go('scan');
-  $('#sGo').onclick=()=>{const sv=MD==='sub'?$('#sSub').value:null;const c=MD==='one'?$('#sCls').value:sv;if(MD==='one'&&c&&c.includes('|'))return planRec(a.id,c.split('|'));if(!a.cats.length){toast('Este pasillo no tiene productos asignados','err');return;}
+  ${isNF?`<div class="sec">O marca uno o varios subdepartamentos</div><div class="card" style="padding:4px 14px">${SBL.map(([s,cs],i)=>ckR('ks',i,esc(short(s)),cs.length+' clase(s) · '+fmt(cs.reduce((n,c)=>n+(CLS_CNT.get(c)||0),0))+' producto(s)')).join('')}</div>`:''}
+  <div class="sec">O marca una o varias clases</div><div class="card" style="padding:4px 14px">${UL.map((u,i)=>ckR('kc',i,u.s?esc(short(u.s)):esc(short(u.cls[0])),(u.s?u.cls.length+' clases':esc(u.cls[0].split('-')[0]))+' · '+fmt(u.cls.reduce((s,c)=>s+(CLS_CNT.get(c)||0),0))+' producto(s)')).join('')}</div>
+  <div class="row" style="margin-top:12px"><button class="btn" id="sBack">Volver</button><button class="btn pri" id="sGo">Empezar a escanear</button></div>`;
+  const picked=()=>{const S2=new Set();$$('[data-ks]').filter(x=>x.checked).forEach(x=>SBL[+x.dataset.ks][1].forEach(c=>S2.add(c)));$$('[data-kc]').filter(x=>x.checked).forEach(x=>UL[+x.dataset.kc].cls.forEach(c=>S2.add(c)));return srt([...S2]);};
+  const updK=()=>{const n=$$('[data-ks],[data-kc]').filter(x=>x.checked).length;$('#rAll').classList.toggle('on',!n);$('#rAll').querySelector('input').checked=!n;$('#sGo').textContent=n?`Empezar a escanear (${n} marcada${n>1?'s':''})`:'Empezar a escanear todo el pasillo';};
+  $$('[data-ks],[data-kc]').forEach(x=>x.onchange=updK);$('#rAll').onclick=()=>{$$('[data-ks],[data-kc]').forEach(x=>x.checked=false);updK();};updK();$('#sBack').onclick=()=>go('scan');
+  const MD='all',c=null,sv=null;
+  $('#sGo').onclick=()=>{const K=picked();if(K.length)return planRec(a.id,K);if(!a.cats.length){toast('Este pasillo no tiene productos asignados','err');return;}
     REC={id:uid(),aisleId:a.id,aisleName:a.name,aisleDesc:a.desc||'',cls:c,grp:MD==='sub'?'sub':undefined,classes:MD==='one'?[c]:MD==='sub'?[...(subs.get(sv)||[])]:[...a.cats],rep:{},userId:ME.id,userName:ME.name,start:Date.now(),end:null,open:true,scans:{},rej:[],falt:[],pres:0,plan:0,upd:Date.now()};
     const R=S.recs();R.unshift(REC);S.setRecs(R);REC._auto=1;scanUI();};}
 function saveRec(){REC.upd=Date.now();const R=S.recs();const i=R.findIndex(r=>r.id===REC.id);if(i>=0)R[i]=REC;else R.unshift(REC);S.setRecs(R);}
@@ -1661,18 +1665,21 @@ function bjCodigo(gtin,sku){const g=String(gtin||"").trim();if(bjEanOk(g))return
 function bjSvg(bin,alto=110){const q=12,w=bin.length+q*2;let r="",i=0;while(i<bin.length){if(bin[i]==="1"){let j=i;while(j<bin.length&&bin[j]==="1")j++;r+=`<rect x="${i+q}" y="0" width="${j-i}" height="${alto}"/>`;i=j;}else i++;}
   return `<svg viewBox="0 0 ${w} ${alto}" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="Código de barras"><rect width="${w}" height="${alto}" fill="#fff"/><g fill="#000">${r}</g></svg>`;}
 const BJV={i:0,x0:null,y0:null};
-function bjVisible(){if(BJV.list)return BJV.list;const L=bajoList(catScope());if(BJV.neg)return L.filter(x=>x.oh<0);return BJG.filter(([k])=>RBJ[k]).flatMap(([,,f])=>L.filter(f));}
-function bjOpen(sku){BJV.list=null;BJV.neg=0;const L=bjVisible();BJV.i=Math.max(0,sku?L.findIndex(x=>x.sku===sku):0);let e=$('#bjv');if(!e){e=document.createElement('div');e.id='bjv';e.className='bjv';e.setAttribute('role','dialog');document.body.appendChild(e);
+const bjScope=()=>{if(!Array.isArray(BJS))BJS=RA2?[RA2]:[];if(!BJS.length)return catScope();const C=new Set(S.aisles().filter(a=>BJS.includes(a.id)).flatMap(a=>a.cats));let L=PR.filter(x=>C.has(x.cla));if(RDV.length)L=L.filter(x=>RDV.includes(x.div));return L;};
+const bjAis=()=>S.aisles().filter(a=>a.active!==false&&(BJS||[]).includes(a.id));
+function bjVisible(){if(BJV.list)return BJV.list;const L=bajoList(bjScope());if(BJV.neg)return L.filter(x=>x.oh<0);return BJG.filter(([k])=>RBJ[k]).flatMap(([,,f])=>L.filter(f));}
+function bjOpen(sku){BJV.list=null;BJV.neg=0;BJS=RA2?[RA2]:[];const L=bjVisible();BJV.i=Math.max(0,sku?L.findIndex(x=>x.sku===sku):0);let e=$('#bjv');if(!e){e=document.createElement('div');e.id='bjv';e.className='bjv';e.setAttribute('role','dialog');document.body.appendChild(e);
   e.addEventListener('touchstart',ev=>{BJV.x0=ev.touches[0].clientX;BJV.y0=ev.touches[0].clientY;},{passive:true});
   e.addEventListener('touchend',ev=>{if(BJV.x0===null)return;const dx=ev.changedTouches[0].clientX-BJV.x0,dy=ev.changedTouches[0].clientY-BJV.y0;BJV.x0=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)bjMove(dx<0?1:-1);});}
   e.hidden=false;document.body.style.overflow='hidden';bjPaint();}
-function vBajo(){BJV.i=0;BJV.list=null;BJV.neg=0;{const MA=myAisles();if(MA&&!RA2)RA2=[...MA][0];}$('#main').innerHTML='<div id="bjv" class="bjv inl"></div>';bjSwipe($('#bjv'));bjPaint();}
+let BJS=null; // pasillos elegidos en Stock bajo ([] = todos)
+function vBajo(){BJV.i=0;BJV.list=null;BJV.neg=0;if(!Array.isArray(BJS)){const MA=myAisles();BJS=MA?[...MA]:(RA2?[RA2]:[]);}$('#main').innerHTML='<div id="bjv" class="bjv inl"></div>';bjSwipe($('#bjv'));bjPaint();}
 function vNeg(){BJV.i=0;BJV.list=null;BJV.neg=1;$('#main').innerHTML='<div id="bjv" class="bjv inl"></div>';bjSwipe($('#bjv'));bjPaint();}
 /* ================= GENERAR TIM (Disponibilidad) ================= */
 // El TIM cargado vive solo en este teléfono (LS 'tim'). La prof es la que MiGondola ya tiene (PR).
 const TIM_LIM=5,TIM_AREAS=[['PGC','PGC','J01–J02'],['PERECIBLES','Perecibles','J03–J07'],['NF','NF','J08–J11'],['TODAS','Todas','J01–J11']];
 const TIM_COLS=['J01','J02','Perecibles','J08','J09','J10','J11'];
-let TIMV='pas',TIMQ='',TIML=[],TIMA=null;
+let TIMV='pas',TIMQ='',TIML=[],TIMA=null; // TIMA = lista de pasillos ([] = todos)
 // pasillo de cada fila: por la clase (cats del pasillo); si es NUEVO, el pasillo con más clases de su Sub Dpto
 function tAisMap(){const A=S.aisles().filter(a=>a.active!==false),C=new Map(),SB=new Map();for(const a of A)for(const c of a.cats||[]){if(!C.has(c))C.set(c,a);const s=String(c).slice(0,7).toUpperCase();if(!SB.has(s))SB.set(s,new Map());const m=SB.get(s);m.set(a,(m.get(a)||0)+1);}
   const S2=new Map();for(const[s,m]of SB)S2.set(s,[...m].sort((x,y)=>y[1]-x[1])[0][0]);return r=>(r.cla&&C.get(r.cla))||S2.get(String(r.sub).slice(0,7).toUpperCase())||null;}
@@ -1809,13 +1816,13 @@ function timBody(){const T=timGet(),A=timArea(),o=$('#tOut');if(!T||!o)return;TI
     if(!PE.length)h+=`<div class="empty">Este TIM no trae líneas de J03 a J07.</div>`;
     for(const g of G){const gl='oLPN '+g.key;h+=`<div class="card tg"><div class="tgh"><span class="tag">oLPN</span><b>${esc(g.key)}</b><span class="m">${tRc(g.rows,RP)} · ${g.rows.length} SKU</span></div>${g.rows.map(r=>tItem(r,true,gl,RP)).join('')}</div>`;}
     o.innerHTML=h;timItems();return;}
-  if(TIMV==='pas'){const RP=tRep(),R=timResumen(T,A);const GA=timPasGroups(R);const MA=myAisles();if(TIMA===null)TIMA=MA?[...MA][0]:'';
-    const sel=`<select class="inp" id="tA" style="margin:0 0 8px"><option value="">Todos los pasillos (${GA.length})</option>${GA.map(g=>`<option value="${esc(g.id||'-')}" ${TIMA===(g.id||'-')?'selected':''}>${esc(g.key)} · ${g.rows.length} SKU</option>`).join('')}</select>`;
-    const G=GA.filter(g=>!TIMA||(g.id||'-')===TIMA).map(g=>Object.assign({},g,{rows:g.rows.filter(r=>tMatch(r,q))})).filter(g=>g.rows.length);
+  if(TIMV==='pas'){const RP=tRep(),R=timResumen(T,A);const GA=timPasGroups(R);const MA=myAisles();if(!Array.isArray(TIMA))TIMA=MA?[...MA]:[];const TO=GA.map(g=>({v:g.id||'-',t:g.key,s:g.rows.length+' SKU'}));
+    const sel=`<button class="inp" id="tA" style="margin:0 0 8px;text-align:left;font-weight:600;cursor:pointer">🛒 ${esc(mLbl(TIMA,TO,'Todos los pasillos ('+GA.length+')'))} <span style="float:right">▾</span></button>`;
+    const G=GA.filter(g=>!TIMA.length||TIMA.includes(g.id||'-')).map(g=>Object.assign({},g,{rows:g.rows.filter(r=>tMatch(r,q))})).filter(g=>g.rows.length);
     h+=sel+`<div class="sub" style="margin:0 2px 8px">${G.reduce((a,g)=>a+g.rows.length,0)} SKU con OH ≤ ${TIM_LIM} o NUEVO, ordenados por pasillo, Sub Dpto y clase. Repuestos: <b style="color:#15803d">${G.reduce((a,g)=>a+g.rows.filter(r=>RP[tRk(r)]).length,0)}</b>.</div>`;
     if(!G.length)h+=`<div class="empty">No hay productos de este TIM para este pasillo.</div>`;
     for(const g of G)h+=`<div class="card tg"><div class="tgh"><span class="tag">🛒</span><b>${esc(g.key)}</b><span class="m">${tRc(g.rows,RP)} · ${g.rows.length} SKU</span></div>${g.rows.map(r=>tItem(r,'pas',g.key,RP)).join('')}</div>`;
-    o.innerHTML=h;timItems();const s=$('#tA');if(s)s.onchange=e=>{TIMA=e.target.value;timBody();};return;}
+    o.innerHTML=h;timItems();const s=$('#tA');if(s)s.onclick=()=>mPick('Pasillos del TIM',TO,TIMA,R2=>{TIMA=R2;timBody();});return;}
   const RP=tRep(),R=timResumen(T,A),vis=R.filter(r=>tMatch(r,q)),porLpn=TIMV==='lpn',G=timGroups(vis,porLpn),nu=R.filter(r=>r.nuevo).length;
   h+=`<div class="sub" style="margin:0 2px 8px">Área <b>${esc(TIM_AREAS.find(a=>a[0]===A)[1])}</b>: <b>${R.length}</b> SKU con OH ≤ ${TIM_LIM} o nuevos (${nu} NUEVOS), en <b>${G.length}</b> ${porLpn?'oLPN':'Sub Dpto'}. Repuestos: <b style="color:#15803d">${R.filter(r=>RP[tRk(r)]).length} de ${R.length}</b>.${q?' Mostrando '+vis.length+' que coinciden.':''}</div>`;
   if(!R.length){const nA=T.lineas.filter(l=>tEnArea(l.sub,A)).length;h+=`<div class="empty">${nA?`El TIM trae ${fmt(nA)} líneas de esta área, pero todas tienen OH mayor a ${TIM_LIM}.`:'Este TIM no trae líneas de esta área.'}</div>`;}
@@ -1850,7 +1857,7 @@ function bjSwipe(e){e.addEventListener('touchstart',ev=>{BJV.x0=ev.touches[0].cl
 function bjClose(){if((VIEW==='bajo'||VIEW==='neg')&&!BJV.list){go('home');return;}const e=$('#bjv');if(e){e.hidden=true;e.remove();}document.body.style.overflow='';if(BJV.list){BJV.list=null;if(VIEW==='tim'){const y=window.scrollY;timBody();window.scrollTo(0,y);}return;}repBody();}
 function bjMove(d){const n=BJV.i+d;if(n<0||n>=bjVisible().length)return;BJV.i=n;bjPaint();}
 function bjPaint(){const L=bjVisible(),n=L.length;if(BJV.i>=n)BJV.i=Math.max(0,n-1);const p=L[BJV.i];
-  const sel=BJV.list?'':`<div class="bc-sel"><select id="bjA" aria-label="Pasillo"><option value="">Todos los pasillos</option>${S.aisles().filter(a=>a.active!==false).map(a=>`<option value="${a.id}" ${RA2===a.id?'selected':''}>${esc(dAis(a.name))}</option>`).join('')}</select></div>`;
+  const BO=S.aisles().filter(a=>a.active!==false).map(a=>({v:a.id,t:dAis(a.name)}));const sel=BJV.list?'':`<div class="bc-sel"><button id="bjA" aria-label="Pasillo" style="flex:1;min-width:0;font:inherit;font-weight:600;padding:10px 12px;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-align:left;cursor:pointer">${esc(mLbl(BJS,BO,'Todos los pasillos'))} <span style="float:right">▾</span></button></div>`;
   const fila=(k,v,m)=>v?`<dt>${k}</dt><dd${m?' class="m"':''}>${esc(v)}</dd>`:'';const rv=VIEW==='bajo'&&!BJV.list&&!BJV.neg?bjRevBar(n):'';
   let h;if(!p)h=`<div class="bc-in">${sel}${rv}<div class="bc-top"><span class="bc-pos">0 / 0</span><span class="bc-grp"></span><button class="bc-x" id="bjX" aria-label="Cerrar">✕</button></div><div class="bc-empty">${BJV.list?'No hay productos en esta lista.':BJV.neg?'No hay productos con stock negativo en este pasillo.':'No hay productos con stock bajo o negativo en este pasillo.'}</div></div>`;
   else{const cb=bjCodigo(p.gtin,p.sku);
@@ -1866,18 +1873,20 @@ function bjPaint(){const L=bjVisible(),n=L.length;if(BJV.i>=n)BJV.i=Math.max(0,n
     <p class="bc-hint">Pistolea este código, ajústalo y pasa al siguiente.</p>
     <div class="bc-dock"><div class="bc-nav"><button class="bbtn ghost" id="bjAnt"${BJV.i?'':' disabled'}>◀ Anterior</button><button class="bbtn" id="bjSig"${BJV.i<n-1?'':' disabled'}>Siguiente ▶</button></div>${rv?`<div class="bc-rvs">${BJV.i>=n-1?bjRevBtn(n):''}</div>`:''}</div></div>`;}
   const e=$('#bjv');e.innerHTML=h;bjDock(e);$('#bjX').onclick=bjClose;const a=$('#bjAnt');if(a)a.onclick=()=>bjMove(-1);const s=$('#bjSig');if(s)s.onclick=()=>bjMove(1);
-  const bA=$('#bjA');if(bA)bA.onchange=ev=>{RA2=ev.target.value;BJV.i=0;bjPaint();};const rb=$('#bjRv');if(rb)rb.onclick=()=>bjRevMark(n);const rp=$('#bjRp');if(rp)rp.onclick=()=>{tRepToggle(tRk(p));bjPaint();};const rh=$('#bjRh');if(rh)rh.onclick=bjRevHist;}
-function bjRevBar(n){const H=`<a id="bjRh">Historial</a>`;if(!RA2)return `<div class="bjrv"><span>Elige tu pasillo para marcarlo como <b>revisado</b>.</span>${H}</div>`;
-  const d=dayStr(Date.now()),L=BR.all().filter(x=>x.day===d&&x.aisleId===RA2);
-  return `<div class="bjrv">${L.length?`<span class="ok">✓ Revisado hoy por ${L.map(x=>esc(x.userName.split(' ')[0])+' '+new Date(x.ts).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',hour12:false})).join(', ')}</span>`:'<span>Al llegar al último producto podrás marcar el pasillo como <b>revisado</b>.</span>'}${H}</div>`;}
-function bjRevBtn(n){if(!RA2)return `<div class="bc-rvm">Elige tu pasillo arriba para marcarlo como revisado.</div>`;const d=dayStr(Date.now());
-  if(BR.all().some(x=>x.day===d&&x.aisleId===RA2&&x.userId===ME.id))return `<div class="bc-rvm ok">✓ Ya marcaste este pasillo como revisado hoy</div>`;
-  const a=S.aisles().find(x=>x.id===RA2);return `<button class="bbtn rvb" id="bjRv">✓ Revisado · ${esc(a?dAis(a.name):'pasillo')}</button>`;}
+  const bA=$('#bjA');if(bA)bA.onclick=()=>mPick('Pasillos',BO,BJS,R2=>{BJS=R2;BJV.i=0;bjPaint();});const rb=$('#bjRv');if(rb)rb.onclick=()=>bjRevMark(n);const rp=$('#bjRp');if(rp)rp.onclick=()=>{tRepToggle(tRk(p));bjPaint();};const rh=$('#bjRh');if(rh)rh.onclick=bjRevHist;}
+function bjRevBar(n){const H=`<a id="bjRh">Historial</a>`;const AA=bjAis();if(!AA.length)return `<div class="bjrv"><span>Elige tu pasillo (uno o varios) para marcarlo como <b>revisado</b>.</span>${H}</div>`;
+  const d=dayStr(Date.now()),hh=x=>esc(x.userName.split(' ')[0])+' '+new Date(x.ts).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',hour12:false});
+  if(AA.length===1){const L=BR.all().filter(x=>x.day===d&&x.aisleId===AA[0].id);return `<div class="bjrv">${L.length?`<span class="ok">✓ Revisado hoy por ${L.map(hh).join(', ')}</span>`:'<span>Al llegar al último producto podrás marcar el pasillo como <b>revisado</b>.</span>'}${H}</div>`;}
+  const ok=AA.filter(a=>BR.all().some(x=>x.day===d&&x.aisleId===a.id));return `<div class="bjrv">${ok.length?`<span class="ok">✓ Revisados hoy: ${ok.length} de ${AA.length} pasillos</span>`:`<span>${AA.length} pasillos elegidos. Al llegar al último producto podrás marcarlos como <b>revisados</b>.</span>`}${H}</div>`;}
+const bjPend=()=>{const d=dayStr(Date.now());return bjAis().filter(a=>!BR.all().some(x=>x.day===d&&x.aisleId===a.id&&x.userId===ME.id));};
+function bjRevBtn(n){const AA=bjAis();if(!AA.length)return `<div class="bc-rvm">Elige tu pasillo arriba para marcarlo como revisado.</div>`;
+  const P=bjPend();if(!P.length)return `<div class="bc-rvm ok">✓ Ya marcaste ${AA.length>1?'estos pasillos':'este pasillo'} como revisado hoy</div>`;
+  return `<button class="bbtn rvb" id="bjRv">✓ Revisado · ${esc(P.length===1?dAis(P[0].name):P.length+' pasillos')}</button>`;}
 // fija Anterior/Siguiente sobre la barra de abajo y deja espacio para que nada quede tapado
 function bjDock(e){const k=e.querySelector('.bc-dock');if(!k)return;const inl=e.classList.contains('inl'),nv=$('#nav');k.style.bottom=(inl&&nv?nv.offsetHeight:0)+'px';
   const bi=e.querySelector('.bc-in');if(bi)bi.style.paddingBottom=(k.offsetHeight+16+(inl?0:0))+'px';}
-function bjRevMark(n){const a=S.aisles().find(x=>x.id===RA2);if(!a)return;const d=dayStr(Date.now());const L=BR.all().filter(x=>!(x.day===d&&x.aisleId===a.id&&x.userId===ME.id));
-  L.unshift({id:d+'|'+a.id+'|'+ME.id,day:d,aisleId:a.id,aisleName:a.name,userId:ME.id,userName:ME.name,ts:Date.now(),n});BR.set(L);toast('✓ '+dAis(a.name)+' revisado','ok');bjPaint();}
+function bjRevMark(n){const P=bjPend();if(!P.length)return;const d=dayStr(Date.now());let L=BR.all();const ids=new Set(P.map(a=>a.id));L=L.filter(x=>!(x.day===d&&ids.has(x.aisleId)&&x.userId===ME.id));
+  for(const a of P)L.unshift({id:d+'|'+a.id+'|'+ME.id,day:d,aisleId:a.id,aisleName:a.name,userId:ME.id,userName:ME.name,ts:Date.now(),n});BR.set(L);toast('✓ '+(P.length===1?dAis(P[0].name):P.length+' pasillos')+' revisado'+(P.length>1?'s':''),'ok');bjPaint();}
 function bjRevHist(){const R=BR.all(),A=S.aisles().filter(a=>a.active!==false).sort((x,y)=>aNum(x)-aNum(y)),U=S.users().filter(u=>!u.off);const MA=myAisles();
   const first=R.length?R.reduce((m,x)=>x.day<m?x.day:m,R[0].day):dayStr(Date.now());const days=[];for(let i=0;i<14;i++){const d=dayStr(Date.now()-i*864e5);if(d<first)break;days.push(d);}
   const resp=a=>U.filter(u=>(u.aisles||[]).includes(a.id)).map(u=>u.name.split(' ')[0]);
