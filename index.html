@@ -916,7 +916,7 @@ function vIHome(){const AD=isAdmin();const s=icSes();const C=s?icCounts(s.cid):n
   <div class="kp3"><div class="kpi"><div class="v">${fmt(C.size)}</div><div class="l">productos contados${mine?' ('+mine+' tuyos)':''}</div></div><div class="kpi"><div class="v">${fmt(und,0)}</div><div class="l">unidades contadas</div></div><div class="kpi"><div class="v" style="color:${difC(s2(dif))};font-size:18px">${s2(dif)<0?'-':''}S/ ${fmt(Math.abs(dif),0)}</div><div class="l">diferencia (contados)</div></div></div>
   <button class="btn pri big" id="iGo" style="margin-top:10px">📋 Contar</button>
   <button class="btn big" id="iRep" style="margin-top:8px">📊 Informe de diferencias</button>
-  ${AD?`<div class="sec">Administración</div><div class="itl">${icClrOk()?itl('🧹','Limpiar todo el conteo','al terminar el inventario','iClr'):''}${ICG?itl('🗑️','Quitar el Congelado','usar OH de la PROF','iCgX'):''}</div><div class="sec">Cargas</div>${icTiles()}
+  ${AD?`<div class="sec">Administración</div><div class="itl">${icClrOk()?itl('🧹','Limpiar todo el conteo','al terminar el inventario','iClr'):''}</div><div class="sec">Cargas</div>${icTiles()}
   `:''}
   ${AD&&icPrev().length?`<div class="sec">Conteos anteriores</div><div class="card">${icPrev().map(p=>`<div class="act" data-ip="${p.cid}"><div class="ic g">🗂</div><div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${fmt(p.n)} productos contados${p.by?' · creado por '+esc(p.by):''}${p.start?' · '+fdt(p.start):''}</div></div>${AD?`<button class="btn sm dan" data-ipd="${p.cid}">🗑</button>`:'<div class="ch">›</div>'}</div>`).join('')}</div>`:''}`;
   $('#iGo').onclick=()=>go('iscan');$('#iRep').onclick=()=>go('irep');
