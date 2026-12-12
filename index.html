@@ -963,7 +963,7 @@ function vIScan(){VIEW='iscan';$$('#navI button').forEach(b=>b.classList.toggle(
   $('#iFind').onclick=find;$('#iMan').onkeydown=e=>{if(e.key==='Enter')find();};
   $$('[data-if]').forEach(b=>b.onclick=()=>{IFLT=b.dataset.if;vIScan();});$$('[data-iy]').forEach(e=>e.onclick=()=>iQty(ipBy(e.dataset.iy),false));}
 function icPickCls(){const sel=ISEL();mPick('Clases de '+short(sel.div),icCls(sel.div),sel.cls,R=>{setISEL({div:sel.div,cls:R});go('iscan');});}
-function icRow(y,o){const d=o?o.q-y.oh:null;return `<div class="it" data-iy="${esc(y.sku)}" style="cursor:pointer"><div class="grow"><div class="d">${esc(y.desc)}</div><div class="c">${idC(y,y.sku)}</div><div class="c">Costo S/ ${fmt(y.cto,2)} · OH ${fmt(y.oh,Number.isInteger(y.oh)?0:3)}${y.disp!=null?' · Disp. '+fmt(y.disp,Number.isInteger(y.disp)?0:3):''}${o?' · '+difTxt(d)+' · '+solC(d*y.cto):''}</div></div>
+function icRow(y,o){const d=o?o.q-y.oh:null;return `<div class="it" data-iy="${esc(y.sku)}" style="cursor:pointer"><div class="grow"><div class="d">${esc(y.desc)}</div><div class="c">${idC(y,y.sku)}</div>${o?`<div class="c">Contado por ${esc(o.u.map(v=>(v.by||'').split(' ')[0]).join(', '))}</div>`:''}</div>
    <div style="text-align:center;min-width:64px">${o?`<div style="font-size:20px;font-weight:700">${fmt(o.q,Number.isInteger(o.q)?0:3)}</div><div class="sub" style="font-size:11px">físico</div>`:'<button class="btn sm pri">Contar</button>'}</div></div>`;}
 function iCode(c){c=String(c||'').trim();if(!c)return;const y=ipFind(c);
   if(!y){fsInfo('⛔ Código '+c+' no está en la base','err');toast('⛔ Código '+c+' no está en la base','err');beep(220);return;}beep(1800);vib(70);
