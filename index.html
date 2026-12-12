@@ -890,16 +890,16 @@ async function icRef(){const c=icGet('ic_cong');const ts=c?c.ts:0;if(ts===_icgTs
 setTimeout(icRef,300);
 function icSes(create){let s=icGet('ic_ses');if(!s&&create){s={id:'ic_ses',cid:'c'+Date.now().toString(36),name:'Conteo '+fdate(dayStr(Date.now())),start:Date.now(),by:ME.name};icPut(s);}return s;}
 // universo de productos: la PROF + lo que trae el Congelado y la PROF no tiene. oh = OH contable, disp = disponible (null si no hay Congelado)
-let _ipr=null,_iprK='';
+let _ipr=null,_iprK='';const hN=v=>String(v||'').replace(/^(J\d+)\s*-\s*/,'$1-');
 function IPR(){const k=PR.length+'|'+(ICG?ICG.ts:0);if(_ipr&&_iprK===k)return _ipr;const L=[],M=new Map();
-  for(const x of PR){const G=ICG&&ICG.dv[dCod(x.div)];const c=G?ICG.m.get(x.sku):null;const y={sku:x.sku,gtin:x.gtin,desc:x.desc,marca:x.marca,div:x.div,dep:x.dep,sub:x.sub,cla:x.cla,act:x.act,cto:x.cto||(c?c[3]:0)||0,oh:G?(c?+c[1]||0:0):(+x.oh||0),disp:G?(c?+c[2]||0:0):null};M.set(y.sku,L.length);L.push(y);}
-  if(ICG)for(const r of ICG.b){const s=String(r[0]);if(M.has(s))continue;const y={sku:s,gtin:String(r[1]||''),desc:r[2]||'',marca:r[3]||'',div:r[4]||'',dep:r[5]||'',sub:r[6]||'',cla:r[7]||'',act:r[11]==='Activo',cto:+r[8]||0,oh:+r[9]||0,disp:+r[10]||0,cg:1};M.set(s,L.length);L.push(y);}
+  for(const x of PR){const G=ICG&&ICG.dv[dCod(x.div)];const c=G?ICG.m.get(x.sku):null;const y={sku:x.sku,gtin:x.gtin,desc:x.desc,marca:x.marca,div:hN(x.div),dep:hN(x.dep),sub:hN(x.sub),cla:hN(x.cla),act:x.act,cto:x.cto||(c?c[3]:0)||0,oh:G?(c?+c[1]||0:0):(+x.oh||0),disp:G?(c?+c[2]||0:0):null};M.set(y.sku,L.length);L.push(y);}
+  if(ICG)for(const r of ICG.b){const s=String(r[0]);if(M.has(s))continue;const y={sku:s,gtin:String(r[1]||''),desc:r[2]||'',marca:r[3]||'',div:hN(r[4]),dep:hN(r[5]),sub:hN(r[6]),cla:hN(r[7]),act:r[11]==='Activo',cto:+r[8]||0,oh:+r[9]||0,disp:+r[10]||0,cg:1};M.set(s,L.length);L.push(y);}
   _ipr=L;_ipr.M=M;_ipr.G=new Map(L.filter(y=>y.cg).map(y=>[normG(y.gtin),y]));_iprK=k;return L;}
 const ipBy=s=>{const L=IPR();const i=L.M.get(String(s));return i==null?null:L[i];};
 function ipFind(c){c=String(c||'').trim();const x=/^\d+$/.test(c)&&BYSKU.has(c)&&!findCode(c)?PR[BYSKU.get(c)]:findCode(c);if(x)return ipBy(x.sku);IPR();return _ipr.G.get(normG(c))||ipBy(c.replace(/^0+/,''))||null;}
 // conteos del conteo activo: sku -> {q total, por usuario}
 function icCounts(cid){const m=new Map();for(const v of IV.all()){if(v.cid!==cid)continue;let o=m.get(v.sku);if(!o){o={q:0,u:[],ts:0};m.set(v.sku,o);}o.q+=+v.q||0;o.u.push(v);o.ts=Math.max(o.ts,v.ts||0);}return m;}
-const ISEL=()=>LS.get('isel',{div:'',cls:[]});const setISEL=o=>LS.set('isel',o);
+const ISEL=()=>{const o=LS.get('isel',{div:'',cls:[]});o.div=o.div?hN(o.div):'';o.cls=(o.cls||[]).map(hN);return o;};const setISEL=o=>LS.set('isel',o);
 const icDivs=()=>srt(new Set(IPR().map(y=>y.div).filter(Boolean)));
 const icCls=div=>{const m=new Map();for(const y of IPR())if(y.div===div&&(y.act||y.oh))m.set(y.cla,y.dep);return srt(m.keys()).map(c=>({v:c,t:short(c),s:short(m.get(c))}));};
 const icIn=(y,div,cls)=>(!div||y.div===div)&&(!cls||!cls.length||cls.includes(y.cla));
@@ -993,7 +993,7 @@ function icSeen(sku,cid){const qf=x=>fmt(x,Number.isInteger(+x)?0:3);const L=IV.
 const icId=(cid,sku)=>'iv_'+cid+'_'+sku+'_'+ME.id;
 
 // ---- informe ----
-const IREP=()=>LS.get('irep',{divs:[],cls:[],zero:false});
+const IREP=()=>{const o=LS.get('irep',{divs:[],cls:[],zero:false});o.divs=(o.divs||[]).map(hN);o.cls=(o.cls||[]).map(hN);return o;};
 function icData(cid,o){const C=icCounts(cid);const out=[];for(const y of IPR()){const c=C.get(y.sku);if(o.divs.length&&!o.divs.includes(y.div))continue;if(o.cls.length&&!o.cls.includes(y.cla))continue;
     if(!c&&!(o.zero&&y.oh))continue;const f=c?c.q:0;out.push({y,f,c,du:n3(f-y.oh),ds:s2((f-y.oh)*y.cto),dd:y.disp==null?null:n3(f-y.disp),dds:y.disp==null?null:s2((f-y.disp)*y.cto)});}return out;}
 function icSum(R,key){const m=new Map();for(const r of R){const k=key(r.y);let a=m.get(k);if(!a){a={k,oh:0,f:0,du:0,ds:0,disp:0,dd:0,dds:0,n:0};m.set(k,a);}a.n++;a.oh+=r.y.oh;a.f+=r.f;a.du+=r.du;a.ds+=r.ds;if(r.dd!=null){a.disp+=r.y.disp;a.dd+=r.dd;a.dds+=r.dds;}}return [...m.values()].sort((a,b)=>String(a.k).localeCompare(String(b.k)));}
