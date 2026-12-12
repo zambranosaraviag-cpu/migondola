@@ -970,10 +970,9 @@ function iCode(c){c=String(c||'').trim();if(!c)return;const y=ipFind(c);
   const cam=!$('#fs').classList.contains('hide');if(cam){camOff();$('#fs').classList.add('hide');}iQty(y,cam);}
 function iQty(y,cam){if(!y)return;const s=icSes(true);const o=icCounts(s.cid).get(y.sku);const my=IV.all().find(v=>v.id===icId(s.cid,y.sku));const sel=ISEL();
   const out=sel.div&&!icIn(y,sel.div,sel.cls);
-  const sh=sheet(`<h2>${esc(y.desc)}</h2><div class="sub">${idC(y,y.sku)}</div><div class="sub">${esc(short(y.cla))}</div>
+  const sh=sheet(`<h2>${esc(y.desc)}</h2><div class="sub">${idC(y,y.sku)}</div><div class="sub">${esc(short(y.cla))} · Costo prom. S/ ${fmt(y.cto,2)}</div>
    ${out?'<div class="card sub" style="background:#fef3c7;margin-top:6px">⚠️ Este producto no es de la división/clases que estás contando. Igual puedes registrarlo.</div>':''}
-   <div class="kp3" style="margin-top:8px"><div class="kpi"><div class="v">${fmt(y.oh,Number.isInteger(y.oh)?0:3)}</div><div class="l">OH contable</div></div><div class="kpi"><div class="v">${y.disp==null?'—':fmt(y.disp,Number.isInteger(y.disp)?0:3)}</div><div class="l">disponible</div></div><div class="kpi"><div class="v" style="font-size:17px">S/ ${fmt(y.cto,2)}</div><div class="l">costo prom.</div></div></div>
-   ${o?`<div class="card sub" style="margin-top:6px">Contado hasta ahora: <b>${fmt(o.q,Number.isInteger(o.q)?0:3)}</b> (${o.u.map(v=>esc((v.by||'').split(' ')[0])+': '+fmt(v.q,Number.isInteger(+v.q)?0:3)).join(' · ')}) · ${difTxt(o.q-y.oh)} · ${solC((o.q-y.oh)*y.cto)}</div>`:''}
+   ${icSeen(y.sku,s.cid)}
    <label class="f">Cantidad física que ves${my?' (se suma a tus '+fmt(my.q,Number.isInteger(+my.q)?0:3)+')':''}</label><input class="inp" id="iQ" inputmode="decimal" placeholder="0" style="font-size:22px;text-align:center">
    <div class="row" style="margin-top:12px;gap:6px"><button class="btn grow" id="iX">Cancelar</button>${my?'<button class="btn grow" id="iRp">Reemplazar mi conteo</button>':''}<button class="btn pri grow" id="iOk">${my?'Sumar':'Guardar'}</button></div>
    ${my?'<button class="btn dan sm" id="iDel" style="margin-top:10px">Borrar mi conteo de este producto</button>':''}`);
@@ -984,6 +983,13 @@ function iQty(y,cam){if(!y)return;const s=icSes(true);const o=icCounts(s.cid).ge
     const L=IV.all();const id=icId(s.cid,y.sku);const e=L.find(v=>v.id===id);if(e){e.q=n3(rep?+raw:(+e.q||0)+(+raw));e.ts=Date.now();}else L.push({id,cid:s.cid,sku:y.sku,q:n3(+raw),uid:ME.id,by:ME.name,ts:Date.now()});IV.set(L);toast('✓ '+y.desc.slice(0,28)+': '+raw,'ok');next();};
   sh.querySelector('#iOk').onclick=()=>save(false);sh.querySelector('#iQ').onkeydown=e=>{if(e.key==='Enter')save(false);};const r=sh.querySelector('#iRp');if(r)r.onclick=()=>save(true);
   const dl=sh.querySelector('#iDel');if(dl)dl.onclick=()=>{IV.set(IV.all().filter(v=>v.id!==icId(s.cid,y.sku)));toast('Conteo borrado','ok');next();};}
+function icSeen(sku,cid){const qf=x=>fmt(x,Number.isInteger(+x)?0:3);const L=IV.all().filter(v=>v.sku===sku);
+  const NM=new Map((icGet('ic_hist')||{l:[]}).l.map(p=>[p.cid,p.name]));const ses=icSes();if(ses)NM.set(ses.cid,ses.name);
+  const cur=L.filter(v=>v.cid===cid),prev=L.filter(v=>v.cid!==cid).sort((a,b)=>(b.ts||0)-(a.ts||0));
+  if(!L.length)return '<div class="card sub" style="margin-top:8px">Aún no se ha contado en ningún conteo.</div>';
+  const ln=v=>`<div>• <b>${qf(v.q)}</b> · ${esc(v.by||'')} · ${v.ts?fdt(v.ts):''}</div>`;
+  return `<div class="card" style="margin-top:8px;background:#eff6ff;border:1px solid #93c5fd;font-size:13px">${cur.length?`<b style="color:#1e3a8a">Ya contado en este conteo: ${qf(cur.reduce((a,v)=>a+(+v.q||0),0))}</b>${cur.map(ln).join('')}`:'<span class="sub">En este conteo aún no se cuenta.</span>'}
+   ${prev.length?`<div style="margin-top:6px"><b style="color:#1e3a8a">En otros conteos</b>${[...new Set(prev.map(v=>v.cid))].slice(0,4).map(c=>`<div style="margin-top:2px"><i>${esc(NM.get(c)||'Conteo anterior')}</i>: <b>${qf(prev.filter(v=>v.cid===c).reduce((a,v)=>a+(+v.q||0),0))}</b> (${prev.filter(v=>v.cid===c).map(v=>esc((v.by||'').split(' ')[0])+' '+qf(v.q)+(v.ts?' el '+fdt(v.ts):'')).join(' · ')})</div>`).join('')}</div>`:''}</div>`;}
 const icId=(cid,sku)=>'iv_'+cid+'_'+sku+'_'+ME.id;
 
 // ---- informe ----
