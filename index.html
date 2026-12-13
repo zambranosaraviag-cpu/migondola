@@ -426,7 +426,9 @@ function setDB(db){
     IDX.set('g'+normG(x.gtin),k);IDX.set('s'+x.sku.replace(/^0+/,''),k);});
   buildTree();
 }
-function findCode(c){const g=normG(c);let k=IDX.get('g'+g);if(k==null)k=IDX.get('s'+g);if(k==null&&g.length===12)k=IDX.get('g'+normG('0'+g));if(k==null&&g.length>8)k=IDX.get('g'+g.slice(0,-1));return k==null?null:PR[k];}
+function findCode(c){const g=normG(c);let k=IDX.get('g'+g);if(k==null)k=IDX.get('s'+g);if(k==null&&g.length===12)k=IDX.get('g'+normG('0'+g));if(k==null&&g.length>8)k=IDX.get('g'+g.slice(0,-1));if(k==null){const a=aliasOf(g);if(a&&BYSKU.has(a))k=BYSKU.get(a);}return k==null?null:PR[k];}
+// códigos asociados (EAN físico distinto al GTIN del sistema): config 'ic_alias' {m:{ean:sku}}, sincronizado (kind c)
+function aliasOf(g){try{const a=(LS.get('icfg',[]).find(x=>x.id==='ic_alias')||{}).m||{};return a[normG(g)]||null;}catch(e){return null;}}
 // árbol División > Departamento > Subdepartamento > Clase (con conteo de productos activos)
 let TREE=null, CLS_CNT=new Map(), CLS_ALL=new Map(), CLS_SUB=new Map(), CLS_DIV=new Map();
 function buildTree(){TREE=new Map();CLS_CNT=new Map();CLS_ALL=new Map();CLS_SUB=new Map();CLS_DIV=new Map();
@@ -896,7 +898,7 @@ function IPR(){const k=PR.length+'|'+(ICG?ICG.ts:0);if(_ipr&&_iprK===k)return _i
   if(ICG)for(const r of ICG.b){const s=String(r[0]);if(M.has(s))continue;const y={sku:s,gtin:String(r[1]||''),desc:r[2]||'',marca:r[3]||'',div:hN(r[4]),dep:hN(r[5]),sub:hN(r[6]),cla:hN(r[7]),act:r[11]==='Activo',cto:+r[8]||0,oh:+r[9]||0,disp:+r[10]||0,cg:1};M.set(s,L.length);L.push(y);}
   _ipr=L;_ipr.M=M;_ipr.G=new Map(L.filter(y=>y.cg).map(y=>[normG(y.gtin),y]));_iprK=k;return L;}
 const ipBy=s=>{const L=IPR();const i=L.M.get(String(s));return i==null?null:L[i];};
-function ipFind(c){c=String(c||'').trim();const x=/^\d+$/.test(c)&&BYSKU.has(c)&&!findCode(c)?PR[BYSKU.get(c)]:findCode(c);if(x)return ipBy(x.sku);IPR();return _ipr.G.get(normG(c))||ipBy(c.replace(/^0+/,''))||null;}
+function ipFind(c){c=String(c||'').trim();const x=/^\d+$/.test(c)&&BYSKU.has(c)&&!findCode(c)?PR[BYSKU.get(c)]:findCode(c);if(x)return ipBy(x.sku);IPR();const al=aliasOf(c);return _ipr.G.get(normG(c))||ipBy(c.replace(/^0+/,''))||(al?ipBy(al):null)||null;}
 // conteos del conteo activo: sku -> {q total, por usuario}
 function icCounts(cid){const m=new Map();for(const v of IV.all()){if(v.cid!==cid)continue;let o=m.get(v.sku);if(!o){o={q:0,u:[],ts:0};m.set(v.sku,o);}o.q+=+v.q||0;o.u.push(v);o.ts=Math.max(o.ts,v.ts||0);}return m;}
 const ISEL=()=>{const o=LS.get('isel',{div:'',cls:[]});o.div=o.div?hN(o.div):'';o.cls=(o.cls||[]).map(hN);return o;};const setISEL=o=>LS.set('isel',o);
@@ -976,7 +978,7 @@ function icPickCls(){const sel=ISEL();mPick('Clases de '+short(sel.div),icCls(se
 function icRow(y,o){const d=o?o.q-y.oh:null;return `<div class="it" data-iy="${esc(y.sku)}" style="cursor:pointer"><div class="grow"><div class="d">${esc(y.desc)}</div><div class="c">${idC(y,y.sku)}</div>${o?`<div class="c">Contado por ${esc(o.u.map(v=>(v.by||'').split(' ')[0]).join(', '))}</div>`:''}</div>
    <div style="text-align:center;min-width:64px">${o?`<div style="font-size:20px;font-weight:700">${fmt(o.q,Number.isInteger(o.q)?0:3)}</div><div class="sub" style="font-size:11px">físico</div>`:'<button class="btn sm pri">Contar</button>'}</div></div>`;}
 function iCode(c){c=String(c||'').trim();if(!c)return;const y=ipFind(c);
-  if(!y){fsInfo('⛔ Código '+c+' no está en la base','err');toast('⛔ Código '+c+' no está en la base','err');beep(220);return;}beep(1800);vib(70);
+  if(!y){fsInfo('⛔ Código '+c+' no está en la base','err');toast('⛔ Código '+c+' no está en la base','err');beep(220);if(isAdmin()){const cam=!$('#fs').classList.contains('hide');if(cam){camOff();$('#fs').classList.add('hide');}icAlias(c);}return;}beep(1800);vib(70);
   const cam=!$('#fs').classList.contains('hide');if(cam){camOff();$('#fs').classList.add('hide');}iQty(y,cam);}
 function iQty(y,cam){if(!y)return;const s=icSes(true);const o=icCounts(s.cid).get(y.sku);const my=IV.all().find(v=>v.id===icId(s.cid,y.sku));const sel=ISEL();
   const out=sel.div&&!icIn(y,sel.div,sel.cls);
@@ -1030,7 +1032,13 @@ const icLine=r=>[r.y.div,r.y.dep,r.y.cla,r.y.gtin,r.y.sku,r.y.desc,r.y.marca,s2(
 function icExcel(R,DP,T,nm){const rows=[...R].sort((a,b)=>a.y.dep.localeCompare(b.y.dep)||a.y.cla.localeCompare(b.y.cla)||a.y.desc.localeCompare(b.y.desc)).map(icLine);
   const sm=[...DP,Object.assign({},T,{k:'TOTAL'})].map(a=>[a.k,a.n,n3(a.oh),n3(a.f),n3(a.du),s2(a.ds),n3(a.disp),n3(a.dd),s2(a.dds)]);
   const f=new File([xlsxBook([{name:'Detalle',head:IHEAD,rows},{name:'Por departamento',head:['Departamento','Productos','OH contable','Físico','Dif. und (vs contable)','Dif. S/ (vs contable)','Disponible','Dif. und (vs disponible)','Dif. S/ (vs disponible)'],rows:sm}])],'Conteo_'+nm.replace(/[^\w-]+/g,'_')+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});dlFile(f);toast('Excel descargado','ok');}
-function icTxt(R,nm){const t=[IHEAD.join('\t')].concat(R.map(r=>icLine(r).map(v=>String(v).replace(/[\t\r\n]+/g,' ')).join('\t'))).join('\r\n');
+function icAlias(code){const g=normG(code);const sh=sheet(`<h2>Asociar código</h2><div class="sub">El código <b>${esc(code)}</b> no está registrado. Si es el EAN físico de un producto que en el sistema tiene otro GTIN, asócialo (queda para todos los equipos).</div><label class="f">SKU o GTIN del sistema</label><input class="inp" id="alQ" inputmode="numeric" placeholder="Ej.: 40457359"><div id="alR" class="sub" style="margin-top:8px"></div><div class="row" style="margin-top:12px"><div class="grow"></div><button class="btn pri" id="alOk" disabled>Asociar</button></div>`);
+  let y=null;const q=sh.querySelector('#alQ'),r=sh.querySelector('#alR'),ok=sh.querySelector('#alOk');
+  q.oninput=()=>{const v=q.value.trim();y=v.length>=6?(ipBy(v.replace(/^0+/,''))||ipFind(v)):null;r.innerHTML=y?`✅ <b>${esc(y.desc)}</b><br>${esc(y.marca||'')} · GTIN ${esc(y.gtin)} · SKU ${esc(y.sku)}`:(v.length>=6?'No encontrado':'');ok.disabled=!y;};
+  ok.onclick=()=>{if(!y)return;const a=icGet('ic_alias')||{id:'ic_alias',m:{}};a.m=Object.assign({},a.m,{[g]:String(y.sku)});a.ts=Date.now();a.by=ME.name;icPut(a);sh.remove();toast('Código '+code+' asociado a '+y.desc,'ok');iQty(y,false);};
+  setTimeout(()=>q.focus(),100);}
+const TXTH=['División','Departamento','Clase','GTIN','SKU','Descripción','Marca','Físico'];
+function icTxt(R,nm){R=[...R].sort((a,b)=>a.y.dep.localeCompare(b.y.dep)||a.y.cla.localeCompare(b.y.cla)||a.y.desc.localeCompare(b.y.desc));const t=[TXTH.join('\t')].concat(R.map(r=>[r.y.div,r.y.dep,r.y.cla,String(r.y.gtin||''),r.y.sku,r.y.desc,r.y.marca,n3(r.f)].map(v=>String(v).replace(/[\t\r\n]+/g,' ')).join('\t'))).join('\r\n');
   dlFile(new File(['﻿'+t],'Conteo_'+nm.replace(/[^\w-]+/g,'_')+'.txt',{type:'text/plain'}));toast('TXT descargado','ok');}
 
 // ---- ratio de merma desconocida (solo admin) ----
