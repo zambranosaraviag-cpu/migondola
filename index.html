@@ -897,6 +897,9 @@ function IPR(){const k=PR.length+'|'+(ICG?ICG.ts:0);if(_ipr&&_iprK===k)return _i
   for(const x of PR){const G=ICG&&ICG.dv[dCod(x.div)];const c=G?ICG.m.get(x.sku):null;const y={sku:x.sku,gtin:x.gtin,desc:x.desc,marca:x.marca,div:hN(x.div),dep:hN(x.dep),sub:hN(x.sub),cla:hN(x.cla),act:x.act,cto:x.cto||(c?c[3]:0)||0,oh:G?(c?+c[1]||0:0):(+x.oh||0),disp:G?(c?+c[2]||0:0):null};M.set(y.sku,L.length);L.push(y);}
   if(ICG)for(const r of ICG.b){const s=String(r[0]);if(M.has(s))continue;const y={sku:s,gtin:String(r[1]||''),desc:r[2]||'',marca:r[3]||'',div:hN(r[4]),dep:hN(r[5]),sub:hN(r[6]),cla:hN(r[7]),act:r[11]==='Activo',cto:+r[8]||0,oh:+r[9]||0,disp:+r[10]||0,cg:1};M.set(s,L.length);L.push(y);}
   _ipr=L;_ipr.M=M;_ipr.G=new Map(L.filter(y=>y.cg).map(y=>[normG(y.gtin),y]));_iprK=k;return L;}
+// SKU que NO se cuentan (panadería X JABA, pedido 14-dic): no salen en Contar ni se escanean; sí salen en Informe/Ratio. Se pueden sumar más en la config 'ic_excl' {s:[sku]}
+const ICNO0=['43345236','43642201','43545955','43385281','43724436','43724433','43724430','43684710','43376777','43589149','43589155','43684718','43169186','43684714','43684712','43684716'];
+const icNo=sku=>{sku=String(sku);return ICNO0.includes(sku)||((icGet('ic_excl')||{}).s||[]).includes(sku);};
 const ipBy=s=>{const L=IPR();const i=L.M.get(String(s));return i==null?null:L[i];};
 function ipFind(c){c=String(c||'').trim();const x=/^\d+$/.test(c)&&BYSKU.has(c)&&!findCode(c)?PR[BYSKU.get(c)]:findCode(c);if(x)return ipBy(x.sku);IPR();const al=aliasOf(c);return _ipr.G.get(normG(c))||ipBy(c.replace(/^0+/,''))||(al?ipBy(al):null)||null;}
 // conteos del conteo activo: sku -> {q total, por usuario}
@@ -955,10 +958,10 @@ async function icLoadCong(files,quiet){const st=$('#iSt')||{};st.innerHTML='<spa
 // ---- contar ----
 let IFLT='pend',IQ='';
 function vIScan(){VIEW='iscan';$$('#navI button').forEach(b=>b.classList.toggle('on',b.dataset.i==='iscan'));const sel=ISEL();
-  if(!sel.div){const D=icDivs();$('#main').innerHTML=`<h1 style="font-size:22px">¿Qué división vas a contar?</h1><div class="sub">Luego eliges una o varias clases.</div><div class="card" style="margin-top:10px">${D.map(d=>{const n=IPR().filter(y=>y.div===d&&y.oh).length;return act('📦','g',esc(d),fmt(n)+' productos con OH','idv_'+divCode(d));}).join('')}</div>`;
+  if(!sel.div){const D=icDivs();$('#main').innerHTML=`<h1 style="font-size:22px">¿Qué división vas a contar?</h1><div class="sub">Luego eliges una o varias clases.</div><div class="card" style="margin-top:10px">${D.map(d=>{const n=IPR().filter(y=>y.div===d&&y.oh&&!icNo(y.sku)).length;return act('📦','g',esc(d),fmt(n)+' productos con OH','idv_'+divCode(d));}).join('')}</div>`;
     D.forEach(d=>$('#idv_'+divCode(d)).onclick=()=>{setISEL({div:d,cls:[]});icPickCls();});return;}
   const s=icSes();const C=s?icCounts(s.cid):new Map();const opts=icCls(sel.div);
-  const U=IPR().filter(y=>icIn(y,sel.div,sel.cls)&&(y.act||y.oh||C.has(y.sku)));const cnt=U.filter(y=>C.has(y.sku)).length;
+  const U=IPR().filter(y=>icIn(y,sel.div,sel.cls)&&!icNo(y.sku)&&(y.act||y.oh||C.has(y.sku)));const cnt=U.filter(y=>C.has(y.sku)).length;
   const q=IQ.toLowerCase().split(/\s+/).filter(Boolean);
   let L=U.filter(y=>IFLT==='all'||(IFLT==='pend'?!C.has(y.sku):IFLT==='done'?C.has(y.sku):C.has(y.sku)&&n3(C.get(y.sku).q-y.oh)!==0));
   if(q.length)L=L.filter(y=>{const t=(y.desc+' '+y.marca+' '+y.sku+' '+y.gtin).toLowerCase();return q.every(w=>t.includes(w));});
@@ -978,7 +981,7 @@ function icPickCls(){const sel=ISEL();mPick('Clases de '+short(sel.div),icCls(se
 function icRow(y,o){const d=o?o.q-y.oh:null;return `<div class="it" data-iy="${esc(y.sku)}" style="cursor:pointer"><div class="grow"><div class="d">${esc(y.desc)}</div><div class="c">${idC(y,y.sku)}</div>${o?`<div class="c">Contado por ${esc(o.u.map(v=>(v.by||'').split(' ')[0]).join(', '))}</div>`:''}</div>
    <div style="text-align:center;min-width:64px">${o?`<div style="font-size:20px;font-weight:700">${fmt(o.q,Number.isInteger(o.q)?0:3)}</div><div class="sub" style="font-size:11px">físico</div>`:'<button class="btn sm pri">Contar</button>'}</div></div>`;}
 function iCode(c){c=String(c||'').trim();if(!c)return;const y=ipFind(c);
-  if(!y){fsInfo('⛔ Código '+c+' no está en la base','err');toast('⛔ Código '+c+' no está en la base','err');beep(220);if(isAdmin()){const cam=!$('#fs').classList.contains('hide');if(cam){camOff();$('#fs').classList.add('hide');}icAlias(c);}return;}beep(1800);vib(70);
+  if(!y){fsInfo('⛔ Código '+c+' no está en la base','err');toast('⛔ Código '+c+' no está en la base','err');beep(220);if(isAdmin()){const cam=!$('#fs').classList.contains('hide');if(cam){camOff();$('#fs').classList.add('hide');}icAlias(c);}return;}if(icNo(y.sku)){fsInfo('🚫 '+y.desc+': no se cuenta','err');toast('🚫 '+y.desc+' no se cuenta en el conteo','err');beep(220);return;}beep(1800);vib(70);
   const cam=!$('#fs').classList.contains('hide');if(cam){camOff();$('#fs').classList.add('hide');}iQty(y,cam);}
 function iQty(y,cam){if(!y)return;const s=icSes(true);const o=icCounts(s.cid).get(y.sku);const my=IV.all().find(v=>v.id===icId(s.cid,y.sku));const sel=ISEL();
   const out=sel.div&&!icIn(y,sel.div,sel.cls);
@@ -1008,7 +1011,7 @@ const icId=(cid,sku)=>'iv_'+cid+'_'+sku+'_'+ME.id;
 const IREP=()=>{const o=LS.get('irep',{divs:[],cls:[],zero:false});o.divs=(o.divs||[]).map(hN);o.cls=(o.cls||[]).map(hN);return o;};
 function icData(cid,o){const C=icCounts(cid);const out=[];for(const y of IPR()){const c=C.get(y.sku);if(o.divs.length&&!o.divs.includes(y.div))continue;if(o.cls.length&&!o.cls.includes(y.cla))continue;
     if(!c&&!(o.zero&&(y.oh||y.act)))continue;const f=c?c.q:0;out.push({y,f,c,du:n3(f-y.oh),ds:s2((f-y.oh)*y.cto),dd:y.disp==null?null:n3(f-y.disp),dds:y.disp==null?null:s2((f-y.disp)*y.cto)});}return out;}
-function icSum(R,key){const m=new Map();for(const r of R){const k=key(r.y);let a=m.get(k);if(!a){a={k,oh:0,f:0,du:0,ds:0,disp:0,dd:0,dds:0,n:0,cn:0};m.set(k,a);}a.n++;if(r.c)a.cn++;a.oh+=r.y.oh;a.f+=r.f;a.du+=r.du;a.ds+=r.ds;if(r.dd!=null){a.disp+=r.y.disp;a.dd+=r.dd;a.dds+=r.dds;}}return [...m.values()].sort((a,b)=>String(a.k).localeCompare(String(b.k)));}
+function icSum(R,key){const m=new Map();for(const r of R){const k=key(r.y);let a=m.get(k);if(!a){a={k,oh:0,f:0,du:0,ds:0,disp:0,dd:0,dds:0,n:0,cn:0};m.set(k,a);}if(!icNo(r.y.sku))a.n++;if(r.c)a.cn++;a.oh+=r.y.oh;a.f+=r.f;a.du+=r.du;a.ds+=r.ds;if(r.dd!=null){a.disp+=r.y.disp;a.dd+=r.dd;a.dds+=r.dds;}}return [...m.values()].sort((a,b)=>String(a.k).localeCompare(String(b.k)));}
 function vIRep(cid){const s=icSes();cid=cid||(s&&s.cid);const o=IREP();const prev=icPrev().find(p=>p.cid===cid);const nm=prev?prev.name:s?s.name:'';
   if(!cid){$('#main').innerHTML='<h1 style="font-size:22px">Informe</h1><div class="empty">Aún no hay conteos.</div>';return;}
   const R=icData(cid,o);const T=icSum(R,()=>'Total')[0]||{oh:0,f:0,du:0,ds:0,disp:0,dd:0,dds:0,n:0};const DP=icSum(R,y=>y.dep);const hasD=!!ICG;
