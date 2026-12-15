@@ -408,7 +408,7 @@ function mergeDB(o,nw){const nd=new Set(nw.products.map(p=>nw.dict[p[P.div]]));c
     const D=s=>{let i=dm.get(s);if(i===undefined){i=nw.dict.length;nw.dict.push(s);dm.set(s,i);}return i;};const S=s=>{let i=sm.get(s);if(i===undefined){i=nw.stores.length;nw.stores.push(s);sm.set(s,i);}return i;};
     const sk=new Set(nw.products.map(p=>String(p[P.sku])));const ks=new Set();
     for(const p of o.products){const dv=o.dict[p[P.div]];if(nd.has(dv)||sk.has(String(p[P.sku])))continue;ks.add(divCode(dv));
-      const q=p.slice();for(let i=3;i<=13;i++)q[i]=D(o.dict[p[i]]);for(let i=20;i<=22;i++)q[i]=D(o.dict[p[i]]);
+      const po=o.meta&&o.meta.profOh;if(po&&String(p[P.sku]) in po){(nw.meta.profOh=nw.meta.profOh||{})[String(p[P.sku])]=po[String(p[P.sku])];}const q=p.slice();for(let i=3;i<=13;i++)q[i]=D(o.dict[p[i]]);for(let i=20;i<=22;i++)q[i]=D(o.dict[p[i]]);
       const r=p[P.rows].slice();for(let k=0;k<r.length;k+=RW){r[k]=S(o.stores[r[k]]);for(let j=10;j<=14;j++)r[k+j]=D(o.dict[r[k+j]]);}q[P.rows]=r;nw.products.push(q);}
     kept.push(...[...ks].sort());
     for(const x of (o.meta.divisiones||[]))if(!nw.meta.divisiones.includes(x)&&kept.includes(divCode(x)))nw.meta.divisiones.push(x);}
@@ -421,7 +421,7 @@ function setDB(db){
   DB.products.forEach((p,i)=>{const r=p[P.rows];let o=-1;for(let k=0;k<r.length;k+=RW)if(r[k]===ST_HOME){o=k;break;}if(o<0)return;
     const w=[r[o+3],r[o+4],r[o+5],r[o+6],r[o+7]],sold=w.reduce((a,b)=>a+b,0),est=d(r[o+11]);
     const x={i,sku:String(p[P.sku]),gtin:String(p[P.gtin]),desc:p[P.desc],marca:d(p[P.marca]),div:d(p[P.div]),dep:d(p[P.dep]),sub:d(p[P.sub]),cla:d(p[P.cla]),scl:d(p[P.scl]),prov:d(p[P.prov]),
-      oh:r[o+1],oo:r[o+2],tr:r[o+16],w,sold,vel:sold/DAYS,pv:r[o+8],est,act:est==='Activo',cto:r[o+17]||p[P.ctoProm]||0,cajas:p[P.case]||1};
+      oh:r[o+1],ohP:(DB.meta.profOh&&String(p[P.sku]) in DB.meta.profOh)?DB.meta.profOh[String(p[P.sku])]:r[o+1],oo:r[o+2],tr:r[o+16],w,sold,vel:sold/DAYS,pv:r[o+8],est,act:est==='Activo',cto:r[o+17]||p[P.ctoProm]||0,cajas:p[P.case]||1};
     const k=PR.length;PR.push(x);BYSKU.set(x.sku,k);
     IDX.set('g'+normG(x.gtin),k);IDX.set('s'+x.sku.replace(/^0+/,''),k);});
   buildTree();
@@ -1346,7 +1346,7 @@ async function congXls(files){const X=await tLoadScript('https://cdnjs.cloudflar
         const oh=Math.round((parseFloat(r[cO])||0)*1000)/1000;m.set(sku,{oh,est:cE>=0?String(r[cE]??'').trim():''});}}}
   if(!m.size)throw new Error('El Excel no tiene las columnas "SKU Cod" y "Unidades Inventario Disponible" de '+HOME_LOCAL);
   const db=structuredClone(DB);const st=db.stores.indexOf(HOME_LOCAL);const di=new Map(db.dict.map((x,i)=>[x,i]));const D=x=>{let i=di.get(x);if(i===undefined){i=db.dict.length;db.dict.push(x);di.set(x,i);}return i;};
-  let n=0;const en=new Set();for(const p of db.products){const x=m.get(p[P.sku]);if(!x)continue;en.add(p[P.sku]);const r=p[P.rows];for(let k=0;k<r.length;k+=RW)if(r[k]===st){r[k+1]=x.oh;if(x.est)r[k+11]=D(x.est);n++;}}
+  const po=db.meta.profOh=Object.assign({},db.meta.profOh||{});let n=0;const en=new Set();for(const p of db.products){const x=m.get(p[P.sku]);if(!x)continue;en.add(p[P.sku]);const r=p[P.rows];for(let k=0;k<r.length;k+=RW)if(r[k]===st){if(!(p[P.sku] in po))po[p[P.sku]]=r[k+1];r[k+1]=x.oh;if(x.est)r[k+11]=D(x.est);n++;}}
   const d=new Date(fe||Date.now()),F=String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-0'+String(d.getFullYear()).slice(2)+' (Congelado Looker)';
   db.meta=Object.assign({},db.meta,{fechaImpresion:F,archivos:files.map(f=>f.name).concat((db.meta.archivos||[]).filter(a=>!/\.xlsx?$/i.test(a)))});db.meta.divFecha=Object.fromEntries(Object.keys(db.meta.divFecha||{}).map(k=>[k,F]));
   let fuera=0;for(const[k,x]of m)if(x.oh>0&&!en.has(k))fuera++;return {db,n,fuera};}
@@ -2004,8 +2004,8 @@ async function timLoad(files){const st=$('#tSt');st.className='tst';st.innerHTML
   catch(e){st.className='tst err';st.textContent=e.message||String(e);}}
 // ---- cálculos ----
 function tRow(l,i,p){const nuevo=!p;return {n:i,sub:l.sub,div:l.sub.slice(0,3),subNombre:tSubName(l.sub),tim:String(l.tim),olpn:l.olpn,sku:l.sku,desc:l.desc||(p&&p.desc)||'',
-  cp:tCp(l,p),ing:l.unid,nuevo,cla:p?p.cla:'',scl:p?p.scl:'',prov:p?p.prov:'',gtin:p?String(p.gtin):(l.ean||''),marca:p?p.marca:(l.marca||''),oh:p?p.oh:'NUEVO'};}
-function timResumen(T,area){const out=[];T.lineas.forEach((l,i)=>{if(!tEnArea(l.sub,area))return;const p=tProf(l.sku);if(p&&!(p.oh<=TIM_LIM))return;out.push(tRow(l,i,p));});return out;}
+  cp:tCp(l,p),ing:l.unid,nuevo,cla:p?p.cla:'',scl:p?p.scl:'',prov:p?p.prov:'',gtin:p?String(p.gtin):(l.ean||''),marca:p?p.marca:(l.marca||''),oh:p?p.ohP:'NUEVO'};}
+function timResumen(T,area){const out=[];T.lineas.forEach((l,i)=>{if(!tEnArea(l.sub,area))return;const p=tProf(l.sku);if(p&&!(p.ohP<=TIM_LIM))return;out.push(tRow(l,i,p));});return out;}
 function timPer(T){const out=[];T.lineas.forEach((l,i)=>{if(tArea(l.sub)==='PERECIBLES')out.push(tRow(l,i,tProf(l.sku)));});return out;}
 const tCmp=(a,b)=>a<b?-1:a>b?1:0,tPad=s=>String(s).padStart(20,'0'),tCk=r=>r.nuevo?'~~~~':String(r.cla).toUpperCase();
 function timGroups(rows,porLpn){const s=rows.slice().sort((a,b)=>(porLpn?tCmp(String(a.olpn).toUpperCase(),String(b.olpn).toUpperCase()):0)||tCmp(a.sub,b.sub)||tCmp(tCk(a),tCk(b))||tCmp(tPad(a.sku),tPad(b.sku))||a.n-b.n);
