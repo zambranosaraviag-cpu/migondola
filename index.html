@@ -1957,7 +1957,7 @@ async function mLoad(){const raw=localStorage.getItem('mg_mermas')||'';if(raw===
 let _mS=null;// merma por SKU en los últimos 30 días cargados
 function mSku(){if(_mS)return _mS;_mS=new Map();if(MR.length){const u=mFin(),a=dAdd(u,-29);for(const r of MR)if(r[0]>=a&&mTip(r[4])==='mer')_mS.set(r[1],(_mS.get(r[1])||0)+r[6]);}return _mS;}
 const mFin=()=>MR.reduce((a,r)=>r[0]>a?r[0]:a,'');const mUm=r=>{const x=PR[BYSKU.get(r[1])];return x?(d(DB.products[x.i][20])==='KG'?'KG':'UN'):(/ KG\b/i.test(r[2])||!Number.isInteger(r[6])?'KG':'UN');};
-const verSol=()=>isAdmin()||!!QS.cfg().msol;
+const verSol=()=>isAdmin()||QS.cfg().msol!==0; // el usuario pidió que los colaboradores vean soles (30-dic); el admin puede apagarlo
 // días que dura en tienda desde que llega (referenciales; el admin los corrige por clase: cfg.dur)
 const DURDEF=[[/^J030104(17|18)|^J030106|^J0302|^J0503/,null],[/^J030105(11|12)/,null],[/^J0301/,5],[/^J04010112/,20],[/^J040101(16|18|22|14|28|25|33|36|17)/,10],[/^J040101/,6],[/^J040102(35|16|15|03|32|50|49|48|55|11)/,15],[/^J040102(47|51)/,20],[/^J040102/,5],
   [/^J05010202/,25],[/^J05010201/,25],[/^J050101/,40],[/^J05020102/,30],[/^J050203|^J05020[34]/,90],[/^J050205/,30],[/^J05020101/,40],[/^J060102/,12],[/^J060101/,2],[/^J06020101/,4],[/^J060202(01|03|05)/,12],[/^J060202(04)/,40],[/^J060202/,null],[/^J07010101/,90],[/^J07010903/,12],[/^J0701/,3]];
@@ -2023,8 +2023,8 @@ function sbSheet(o){if(!o)return;const x=o.x;const sh=sheet(`<h2>${esc(x.desc)}<
   sh.querySelector('#sbFis').onclick=()=>{sh.remove();fisSheet(x.sku);};sh.querySelector('#sbFic').onclick=()=>{sh.remove();prodSheet(x.sku);};}
 let MSEL=null;
 function mBody(IN){const AD=isAdmin(),VS=verSol();const A=MR.filter(r=>IN(r[3])),M=A.filter(r=>mTip(r[4])==='mer'),u=mFin();
-  const up=AD?`<div class="row" style="gap:8px;margin-top:8px"><button class="btn ${MR.length?'sm':'pri big'} grow" id="mUp">⇡ Cargar Excel de merma</button>${MR.length?`<button class="btn sm grow" id="mSo">👁 Colaborador ve soles: <b>${QS.cfg().msol?'Sí':'No'}</b></button>`:''}</div>`:'';
-  const bind=()=>{if($('#mUp'))$('#mUp').onclick=()=>$('#fileMer').click();if($('#mSo'))$('#mSo').onclick=()=>{const g=Object.assign({},QS.cfg());g.msol=g.msol?0:1;QS.setCfg(g);vSobre();};};
+  const up=AD?`<div class="row" style="gap:8px;margin-top:8px"><button class="btn ${MR.length?'sm':'pri big'} grow" id="mUp">⇡ Cargar Excel de merma</button>${MR.length?`<button class="btn sm grow" id="mSo">👁 Colaborador ve soles: <b>${QS.cfg().msol!==0?'Sí':'No'}</b></button>`:''}</div>`:'';
+  const bind=()=>{if($('#mUp'))$('#mUp').onclick=()=>$('#fileMer').click();if($('#mSo'))$('#mSo').onclick=()=>{const g=Object.assign({},QS.cfg());g.msol=g.msol===0?1:0;QS.setCfg(g);vSobre();};};
   if(!MR.length){$('#sbB').innerHTML=up+`<div class="card"><div class="empty">${MM.all().length?'Leyendo la merma…':AD?'Carga el Excel de mermas y aquí sale cuánto se merma por día, semana y mes, por motivo y por producto. Pasa solo a todos los celulares.':'Tu administrador aún no carga el reporte de mermas.'}</div></div>`;return bind();}
   const B=mPer(M,MPER);if(MSEL==null||MSEL>=B.length)MSEL=B.length-1;const b=B[MSEL],pv=B[MSEL-1],val=x=>VS?x.s:x.u+x.k,mx=Math.max(...B.map(val),1e-9);const ini=M.reduce((a,r)=>r[0]<a?r[0]:a,'9');
   const P=M.filter(r=>r[0]>=b.a&&r[0]<=b.b),O=A.filter(r=>r[0]>=b.a&&r[0]<=b.b&&mTip(r[4])!=='mer');const df=x=>fdate(x).slice(0,5);const nom=MPER==='d'?'Día '+df(b.a):MPER==='s'?'Semana del '+df(b.a)+' al '+df(b.b<u?b.b:u):new Date(b.a+'T12:00').toLocaleDateString('es-PE',{month:'long',year:'numeric'});
