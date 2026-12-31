@@ -502,8 +502,15 @@ function applyRemote(items){const st=items.filter(x=>x.k==='d'&&x.id==='stock').
     if(ME&&!$('#fs').classList.contains('hide'))return;if(QREV&&QREV.open){const q=QS.revs().find(x=>x.id===QREV.id);if(q)QREV=q;}if(ME&&VIEW==='bajo'&&!document.querySelector('.sheet'))bjPaint();if(ME&&isTimV()&&!document.querySelector('.sheet')&&!($('#bjv')&&!$('#bjv').hidden)){const y=window.scrollY;timBody();window.scrollTo(0,y);}if(ME&&['home','hist','av','rep','qhome','qalert','qhist','qret','qaud','dhome','dhist','ihome','irep','iratio'].includes(VIEW)&&!document.querySelector('.sheet'))go(VIEW);if(ME&&VIEW==='sobre'&&!document.querySelector('.sheet')&&!(document.activeElement&&document.activeElement.tagName==='INPUT')){const y=window.scrollY;vSobre();window.scrollTo(0,y);}pgRef();if(ME&&VIEW==='iscan'&&!document.querySelector('.sheet')&&!(document.activeElement&&document.activeElement.tagName==='INPUT')){const y=window.scrollY;vIScan();window.scrollTo(0,y);}if(!ME)showLogin();}}
 if('serviceWorker' in navigator&&isSecureContext&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});setInterval(syncNow,25000);
 // una app abierta y sin uso (15 min) toma sola la versión nueva; nunca con algo a medio hacer
-let APPV='',TOQ=Date.now();for(const e of ['pointerdown','keydown','wheel','touchmove'])addEventListener(e,()=>{TOQ=Date.now();},{passive:true,capture:true});
-async function verNueva(){try{if(!/^http/.test(location.protocol))return;const v=((await (await fetch('sw.js',{cache:'no-store'})).text()).match(/migondola-v\d+/)||[''])[0];if(!v)return;if(!APPV){APPV=v;return;}if(v!==APPV&&ME&&['home','plano'].includes(VIEW)&&Date.now()-TOQ>9e5&&!PGBUSY&&!SYNCING&&!$('.sheet')&&!$('#pgv')&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||''))location.reload();}catch(e){}}setTimeout(verNueva,4000);setInterval(verNueva,6e5);
+const APPV='migondola-v60';let TOQ=Date.now();// APPV = versión de esta página; debe ser igual a la de sw.js
+for(const e of ['pointerdown','keydown','wheel','touchmove'])addEventListener(e,()=>{TOQ=Date.now();},{passive:true,capture:true});
+// si la página abierta es más antigua que la publicada: recién abierta o sin uso se actualiza sola; si se está usando, sale un aviso para tocar
+const verIr=v=>{try{sessionStorage.setItem('verT',v+'|'+Date.now());}catch(e){}location.replace(location.pathname+'?v='+v.replace(/\D/g,'')+location.hash);};
+async function verNueva(){try{if(!/^http/.test(location.protocol))return;const v=((await (await fetch('sw.js?t='+Date.now(),{cache:'no-store'})).text()).match(/migondola-v\d+/)||[''])[0],n=x=>+x.replace(/\D/g,'');if(!v||n(v)<=n(APPV)){const b=$('#verN');if(b)b.remove();return;}
+  let u='';try{u=sessionStorage.getItem('verT')||'';}catch(e){}const ya=u.split('|')[0]===v&&Date.now()-u.split('|')[1]<6e5,q=Date.now()-TOQ,esc=/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'')&&document.activeElement.value;
+  if(!ya&&!PGBUSY&&!SYNCING&&!esc&&(!ME||['home','plano','mode'].includes(VIEW))&&!$('.sheet')&&(performance.now()<2e4&&!VTOC||q>3e5))return verIr(v);
+  if(!$('#verN')){const b=document.createElement('button');b.id='verN';b.textContent='Hay una versión nueva. Toca para actualizar';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:8px;z-index:99999;border:0;border-radius:99px;padding:10px 16px;background:#1d4ed8;color:#fff;font-weight:700;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.35);max-width:94vw';b.onclick=()=>verIr(v);(document.fullscreenElement||document.body).appendChild(b);}
+}catch(e){}}let VTOC=0;addEventListener('pointerdown',()=>{VTOC=1;},{once:true,capture:true});if(/[?&]v=\d/.test(location.search))history.replaceState(null,'',location.pathname+location.hash);document.addEventListener('visibilitychange',()=>{if(!document.hidden)verNueva();});setTimeout(verNueva,1500);setInterval(verNueva,12e4);
 function cleanup(){try{if(!ME||!isAdmin()||LS.get('cleanDay','')===dayStr(Date.now()))return;LS.set('cleanDay',dayStr(Date.now()));const lim=Date.now()-60*864e5;
   const R=S.recs(),R2=R.filter(r=>r.open||(r.end||r.start)>=lim);if(R2.length<R.length)S.setRecs(R2);
   const Q=QS.revs(),Q2=Q.filter(r=>r.open||(r.end||r.start)>=lim);if(Q2.length<Q.length)QS.setRevs(Q2);
@@ -1354,7 +1361,7 @@ function vHome(){const A=S.aisles().filter(a=>a.active!==false);const L=latestBy
   $$('[data-pa]').forEach(e=>e.onclick=()=>go('rep','repo'));
   if($('#aAdj'))$('#aAdj').onclick=adjSheet;if($('#hSan'))$('#hSan').onclick=()=>go('san');}
 function vMore(){const A=S.aisles().filter(a=>a.active!==false);const L=latestByClass(7);const rev=new Set([...L.values()].map(r=>r.aisleId)).size;const pend=pending(7);
-  const AD=isAdmin();$('#main').innerHTML=`<h1>Más</h1>
+  const AD=isAdmin();$('#main').innerHTML=`<h1>Más <span class="sub" style="font-size:12px;font-weight:400">Versión ${APPV.replace(/\D/g,'')}</span></h1>
   ${AD?`<div class="sec">Resumen</div>
   <div class="card kp"><div><div class="kpi" style="padding:4px"><div class="v">${fmt(PR.filter(x=>x.act).length)}</div><div class="l">Productos activos</div></div></div>
    <div><div class="kpi" style="padding:4px"><div class="v">${A.length}</div><div class="l">Pasillos activos</div></div></div>
