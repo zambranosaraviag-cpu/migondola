@@ -2095,9 +2095,12 @@ const PGMAX=35;let PGA=null,PGQ='',PGST='',PGBUSY=false,_pgK=null,_pgM=null;
 const nTx=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 let _alT=0,_alM={},_alK='';const pgAlias=()=>{if(Date.now()-_alT>2000){_alT=Date.now();const a=icGet('ic_alias')||{};_alM=a.m||{};_alK=a.ts||'';}return _alM;};
 // código guardado -> SKU de la PROF actual (o null): "SKU", "~SKU=EAN" o "=EAN"
-const pgRes=c=>{if(c[0]==='~')c=c.slice(1).split('=')[0];if(c[0]!=='=')return BYSKU.has(c)?c:null;return pgSku(c.slice(1))||(a=>a&&BYSKU.has(a)?a:null)(pgAlias()[c.slice(1)]);};
+// "~SKU=EAN" (reconocido por nombre) ya no cruza si el código no coincide: queda en quiebre hasta que un admin lo asocie (regla del usuario)
+const pgRes=c=>{if(c[0]==='~'){const[s,e]=c.slice(1).split('=');c=BYSKU.has(s)&&normG(PR[BYSKU.get(s)].gtin)===normG(e)?s:'='+e;}if(c[0]!=='=')return BYSKU.has(c)?c:null;return pgSku(c.slice(1))||(a=>a&&BYSKU.has(a)?a:null)(pgAlias()[c.slice(1)]);};
+// nombre y marca de la fila; lo reconocido por nombre no los guarda y tiene los mismos que ese producto de la PROF
+const pgDsc=(k,ds,mk)=>{const x=!ds&&k[0]==='~'&&PR[BYSKU.get(k.slice(1).split('=')[0])];return x?{ds:x.desc,mk:x.marca||''}:{ds:ds||'',mk:mk||''};};
 // filas de la tabla: {s:sku o null,e:EAN o SKU,c,m,i,h,v,cap,ds,mk}. Sin cuerpo = tachado en el PDF, no va en el mueble.
-function pgRows(p){const N=new Map();return !p.tb?[]:p.tb.split('\n').map(l=>{const[k,u,h,v,a,b,ds,mk]=l.split(';'),[c,m,i]=u.split('.');const q=(+c||0)+'.'+(+m||0)+'.'+(+i||0),n=N.get(q)||0;N.set(q,n+1);return {q:q+(n?'*'+n:''),k,s:pgRes(k),e:k.includes('=')?k.split('=')[1]:k,ap:k[0]==='~',c:+c||0,m:+m||0,i:+i||0,h:+h,v:+v,cap:Math.max(+a||0,+b||0),ds:ds||'',mk:mk||''};});}
+function pgRows(p){const N=new Map();return !p.tb?[]:p.tb.split('\n').map(l=>{const[k,u,h,v,a,b,ds,mk]=l.split(';'),[c,m,i]=u.split('.');const q=(+c||0)+'.'+(+m||0)+'.'+(+i||0),n=N.get(q)||0;N.set(q,n+1);return {q:q+(n?'*'+n:''),k,s:pgRes(k),e:k.includes('=')?k.split('=')[1]:k,ap:false,c:+c||0,m:+m||0,i:+i||0,h:+h,v:+v,cap:Math.max(+a||0,+b||0),...pgDsc(k,ds,mk)};});}
 // un renglón por producto, sumando sus ubicaciones en el mueble
 function pgProds(p){const M=new Map();for(const r of pgRows(p)){if(!r.c)continue;const k=r.s||'='+r.e;if(!M.has(k))M.set(k,{s:r.s,e:r.e,ds:r.ds,mk:r.mk,ap:r.ap,h:0,cap:0,u:[]});const o=M.get(k);o.h+=r.h;o.cap+=r.cap;o.u.push(r);}return [...M.values()];}
 // sku -> [{p,pags,t}]  (t = frentes y capacidad si el PDF trae la tabla)
