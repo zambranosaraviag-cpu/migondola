@@ -2548,7 +2548,10 @@ function tRow(l,i,p){const nuevo=!p;return {n:i,sub:l.sub,div:l.sub.slice(0,3),s
 // filtro de OH (usuario 15-dic): '0' = OH 0 (o NUEVO), '5' = OH <= 5 total (o NUEVO); vista 'timt' = todo lo que ingresa sin filtro
 const timFil=()=>VIEW==='timt'?'all':isAdmin()?LS.get('timF','5'):'5',timLim=f=>(f||timFil())==='0'?0:TIM_LIM,isTimV=()=>VIEW==='tim'||VIEW==='timt';
 const timFLbl=()=>{const f=timFil();return f==='all'?'cualquier OH':f==='0'?'OH 0 o NUEVO':'OH ≤ '+TIM_LIM+' o NUEVO';};
-function timResumen(T,area,f){f=f||timFil();const L=timLim(f);const out=[];T.lineas.forEach((l,i)=>{if(!tEnArea(l.sub,area))return;const p=tProf(l.sku);if(f!=='all'&&p&&!(p.ohP<=L))return;out.push(tRow(l,i,p));});return out;}
+function timResumen(T,area,f){f=f||timFil();const L=timLim(f);const out=[];T.lineas.forEach((l,i)=>{if(!tEnArea(l.sub,area))return;const p=tProf(l.sku);if(f!=='all'&&p&&!(p.ohP<=L))return;out.push(tRow(l,i,p));});return timJunta(out);}
+// usuario 31-dic: un SKU que llega en varios oLPN (o en varios TIM) va en UNA fila con la suma de lo que ingresa; ks = checks de repuesto de cada línea
+function timJunta(rows){const M=new Map();for(const r of rows){const k=tRk(r),o=M.get(r.sku);if(!o){M.set(r.sku,Object.assign(r,{ks:[k],tl:[r.tim],ol:[r.olpn]}));continue;}
+    o.ing+=r.ing;if(!o.ks.includes(k))o.ks.push(k);if(!o.tl.includes(r.tim))o.tl.push(r.tim);if(!o.ol.includes(r.olpn))o.ol.push(r.olpn);if(!o.cp)o.cp=r.cp;o.tim=o.tl.join(', ');o.olpn=o.ol.join(', ');}return [...M.values()];}
 function timPer(T){const out=[];T.lineas.forEach((l,i)=>{if(tArea(l.sub)==='PERECIBLES')out.push(tRow(l,i,tProf(l.sku)));});return out;}
 const tCmp=(a,b)=>a<b?-1:a>b?1:0,tPad=s=>String(s).padStart(20,'0'),tCk=r=>r.nuevo?'~~~~':String(r.cla).toUpperCase();
 function timGroups(rows,porLpn){const s=rows.slice().sort((a,b)=>(porLpn?tCmp(String(a.olpn).toUpperCase(),String(b.olpn).toUpperCase()):0)||tCmp(a.sub,b.sub)||tCmp(tCk(a),tCk(b))||tCmp(tPad(a.sku),tPad(b.sku))||a.n-b.n);
@@ -2559,8 +2562,8 @@ function timPorArea(T){const a=TIM_COLS.map(()=>({lpns:[],vis:new Set(),unid:0,c
   return {a,otros,od:[...od],sinCp};}
 const tMatch=(r,q)=>!q||[r.sku,r.desc,r.olpn,r.subNombre,r.sub,r.gtin,r.tim,r.marca,r.cla].some(v=>String(v).toUpperCase().includes(q));
 // ---- vista ----
-const tRk=r=>r.tim+'|'+r.olpn+'|'+r.sku;function tRep(){const m={};for(const x of TR.all())m[x.k]=x.ts;return m;}
-function tRepToggle(k){const L=TR.all();const i=L.findIndex(x=>x.k===k);if(i>=0)L.splice(i,1);else L.unshift({id:k,k,ts:Date.now(),by:ME.name});TR.set(L);}
+const tRk=r=>r.tim+'|'+r.olpn+'|'+r.sku,tKs=r=>r.ks||[tRk(r)],tOk=(r,RP)=>tKs(r).every(k=>RP[k]);function tRep(){const m={};for(const x of TR.all())m[x.k]=x.ts;return m;}
+function tRepToggle(r){const K=tKs(r),RP=tRep();let L=TR.all();if(tOk(r,RP))L=L.filter(x=>!K.includes(x.k));else L=[...K.filter(k=>!RP[k]).map(k=>({id:k,k,ts:Date.now(),by:ME.name})),...L];TR.set(L);}
 // baja el TIM compartido de la hoja (lo carga el admin) y lo deja en este teléfono
 async function timApply(){const c=timCur();if(!c){if(LS.get('timTs',0)){LS.set('tim',null);LS.set('timTs',0);timRefresh();}return;}if(c.ts===LS.get('timTs',0)&&LS.get('tim',null))return;
   try{const T=await unB64(c.z);LS.set('tim',T);LS.set('timTs',c.ts);timRefresh();}catch(e){console.warn('TIM',e);}}
@@ -2578,11 +2581,11 @@ function timBanner(){const T=timGet(),c=timCur();if(!T)return '';const ts=c?c.ts
   return `<div class="card" style="background:#fef3c7;border:1px solid #fcd34d;color:#92400e;margin:8px 0 4px"><b>⚠️ El TIM ${nm} es del ${tDia(ts)} (${dd>1?'hace '+dd+' días':'de ayer'}) y aún no está revisado</b><div style="font-size:13px;margin-top:4px">${isAdmin()?'Si ya terminaron, márcalo como revisado o límpialo y carga el TIM nuevo.':'Termina de reponer lo que falta de tu pasillo.'}</div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px"><button class="btn sm pri" data-ib="tim">Ver TIM</button>${isAdmin()&&c?'<button class="btn sm" data-timrev="1">✓ Ya está revisado</button>':''}</div></div>`;}
 function timRev(){const c=timCur();if(!c)return;TW.set([Object.assign({},c,{rev:{ts:Date.now(),by:ME.name}})]);toast('TIM marcado como revisado','ok');}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-timrev]'))return;timRev();go(VIEW);});
-function tItem(r,porLpn,grp,RP){const i=TIML.length;const ok=!!(RP||tRep())[tRk(r)];TIML.push(Object.assign({},r,{g:grp,div:grp}));
+function tItem(r,porLpn,grp,RP){const i=TIML.length;const RQ=RP||tRep(),ok=tOk(r,RQ),nk=tKs(r).length,np=tKs(r).filter(k=>RQ[k]).length;TIML.push(Object.assign({},r,{g:grp,div:grp}));
   const ohC=r.nuevo?'oh new':(r.oh<0?'oh neg':'oh'),ohT=r.nuevo?'NUEVO':ohF(r.oh);const ex=[];
   if(porLpn)ex.push(`<span><b>${esc(r.div)}</b> · ${esc(r.subNombre)}</span>`);if(r.cla)ex.push(`<span>${esc(short(r.cla))}</span>`);if(r.marca)ex.push(`<span>${esc(r.marca)}</span>`);if(r.prov)ex.push(`<span>${esc(r.prov)}</span>`);
-  ex.push(`<span>CP ${fmt(r.cp)}</span>`);if(!porLpn||porLpn==='pas')ex.push(`<span>TIM ${esc(r.tim)} · oLPN ${esc(r.olpn)}</span>`);
-  return `<div class="tmi${ok?' rp':''}" data-ti="${i}"><button class="tck" data-rk="${esc(tRk(r))}" aria-label="Marcar repuesto" aria-pressed="${ok}">${ok?'✓':''}</button><div class="d">${esc(r.desc)}</div><div class="nums"><div class="${ohC}"><span class="k">OH</span><span class="v">${ohT}</span></div><div class="oh ing"><span class="k">Ingresa</span><span class="v">${fmt(r.ing)}</span></div></div>
+  ex.push(`<span>CP ${fmt(r.cp)}</span>`);if(!porLpn||porLpn==='pas')ex.push(`<span>TIM ${esc(r.tim)} · oLPN ${esc(r.olpn)}</span>`);if(nk>1)ex.push(`<span><b>Llega en ${nk} oLPN</b>${np&&!ok?` · ${np} de ${nk} ya repuestos`:''}</span>`);
+  return `<div class="tmi${ok?' rp':''}" data-ti="${i}"><button class="tck" aria-label="Marcar repuesto" aria-pressed="${ok}">${ok?'✓':''}</button><div class="d">${esc(r.desc)}</div><div class="nums"><div class="${ohC}"><span class="k">OH</span><span class="v">${ohT}</span></div><div class="oh ing"><span class="k">Ingresa</span><span class="v">${fmt(r.ing)}</span></div></div>
    <div class="cd">SKU <b>${esc(r.sku)}</b>${r.gtin?' · Gtim '+esc(r.gtin):''}</div><div class="ex">${ex.join('')}</div>${ok?'<div class="rpl">✓ Repuesto</div>':''}</div>`;}
 function vTim(){const T=timGet(),A=timArea();TIML=[];
   const tN=k=>{try{return T?timResumen(T,k).length:0;}catch(e){return 0;}}; // quiebres y prequiebres (OH ≤ 5 o NUEVO) por área
@@ -2612,10 +2615,10 @@ function timBody(){const T=timGet(),A=timArea(),o=$('#tOut');if(!T||!o)return;TI
     if(!PE.length)h+=`<div class="empty">Este TIM no trae líneas de J03 a J07.</div>`;
     for(const g of G){const gl='oLPN '+g.key;h+=`<div class="card tg"><div class="tgh"><span class="tag">oLPN</span><b>${esc(g.key)}</b><span class="m">${tRc(g.rows,RP)} · ${g.rows.length} SKU</span></div>${g.rows.map(r=>tItem(r,true,gl,RP)).join('')}</div>`;}
     o.innerHTML=h;timItems();return;}
-  if(TIMV==='pas'){const RP=tRep(),R=timResumen(T,A);const GA=timPasGroups(R);const MA=myAisles();if(!Array.isArray(TIMA))TIMA=MA?[...MA]:[];const TO=GA.map(g=>{if(VIEW==='timt')return{v:g.id||'-',t:g.key,s:g.rows.length+' SKU'};const n=g.rows.length,k=g.rows.filter(r=>RP[tRk(r)]).length,pc=n?Math.round(k*100/n):0;return{v:g.id||'-',t:g.key,s:n+' SKU · '+k+' repuestos · '+(k>=n&&n?'✓ revisado 100%':pc+'%'),p:n?Math.floor(k*100/n):0};}); // usuario 16-dic: barra de avance por pasillo (checks de repuesto)
+  if(TIMV==='pas'){const RP=tRep(),R=timResumen(T,A);const GA=timPasGroups(R);const MA=myAisles();if(!Array.isArray(TIMA))TIMA=MA?[...MA]:[];const TO=GA.map(g=>{if(VIEW==='timt')return{v:g.id||'-',t:g.key,s:g.rows.length+' SKU'};const n=g.rows.length,k=g.rows.filter(r=>tOk(r,RP)).length,pc=n?Math.round(k*100/n):0;return{v:g.id||'-',t:g.key,s:n+' SKU · '+k+' repuestos · '+(k>=n&&n?'✓ revisado 100%':pc+'%'),p:n?Math.floor(k*100/n):0};}); // usuario 16-dic: barra de avance por pasillo (checks de repuesto)
     const sel=`<button class="inp" id="tA" style="margin:0 0 8px;text-align:left;font-weight:600;cursor:pointer">🛒 ${esc(mLbl(TIMA,TO,'Todos los pasillos ('+GA.length+')'))} <span style="float:right">▾</span></button>`;
     const G=GA.filter(g=>!TIMA.length||TIMA.includes(g.id||'-')).map(g=>Object.assign({},g,{rows:g.rows.filter(r=>tMatch(r,q))})).filter(g=>g.rows.length);
-    h+=sel+`<div class="sub" style="margin:0 2px 8px">${G.reduce((a,g)=>a+g.rows.length,0)} SKU con ${timFLbl()}, ordenados por pasillo, Sub Dpto y clase.${VIEW==='timt'?'':` Repuestos: <b style="color:#15803d">${G.reduce((a,g)=>a+g.rows.filter(r=>RP[tRk(r)]).length,0)}</b>.`}</div>`;
+    h+=sel+`<div class="sub" style="margin:0 2px 8px">${G.reduce((a,g)=>a+g.rows.length,0)} SKU con ${timFLbl()}, ordenados por pasillo, Sub Dpto y clase.${VIEW==='timt'?'':` Repuestos: <b style="color:#15803d">${G.reduce((a,g)=>a+g.rows.filter(r=>tOk(r,RP)).length,0)}</b>.`}</div>`;
     if(!G.length)h+=`<div class="empty">No hay productos de este TIM para este pasillo.</div>`;
     if(VIEW==='timt'){ // usuario 15-dic: Todo TIM = lista compacta, solo informativa
       for(const g of G)h+=`<div class="card" style="padding:0;overflow:hidden;margin-bottom:8px"><div style="padding:6px 10px;background:#f0fdf4;font-weight:700;font-size:13px;display:flex;justify-content:space-between"><span>🛒 ${esc(g.key)}</span><span style="font-weight:500;color:#64748b">${g.rows.length} SKU</span></div><table style="width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed"><colgroup><col><col style="width:44px"><col style="width:52px"></colgroup><tr style="color:#64748b;font-size:10.5px"><th style="text-align:left;padding:3px 10px;font-weight:600">Producto</th><th style="text-align:right;padding:3px 4px;font-weight:600">OH</th><th style="text-align:right;padding:3px 10px 3px 4px;font-weight:600">Ingresa</th></tr>${g.rows.map(r=>`<tr style="border-top:1px solid #eef2f7"><td style="padding:4px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.desc)}<div style="color:#94a3b8;font-size:10.5px;overflow:hidden;text-overflow:ellipsis">SKU ${esc(r.sku)}${r.gtin?' · Gtim '+esc(r.gtin):''}</div></td><td style="text-align:right;padding:4px;font-weight:700;color:${r.nuevo||r.oh<=0?'#dc2626':r.oh<=TIM_LIM?'#d97706':'#0f172a'}">${r.nuevo?'NUEVO':ohF(r.oh)}</td><td style="text-align:right;padding:4px 10px 4px 4px;font-weight:700;color:#15803d">${fmt(r.ing)}</td></tr>`).join('')}</table></div>`;
@@ -2623,14 +2626,14 @@ function timBody(){const T=timGet(),A=timArea(),o=$('#tOut');if(!T||!o)return;TI
     for(const g of G)h+=`<div class="card tg"><div class="tgh"><span class="tag">🛒</span><b>${esc(g.key)}</b><span class="m">${tRc(g.rows,RP)} · ${g.rows.length} SKU</span></div>${g.rows.map(r=>tItem(r,'pas',g.key,RP)).join('')}</div>`;
     o.innerHTML=h;timItems();const s=$('#tA');if(s)s.onclick=()=>mPick('Pasillos del TIM',TO,TIMA,R2=>{TIMA=R2;timBody();});return;}
   const RP=tRep(),R=timResumen(T,A),vis=R.filter(r=>tMatch(r,q)),porLpn=TIMV==='lpn',G=timGroups(vis,porLpn),nu=R.filter(r=>r.nuevo).length;
-  h+=`<div class="sub" style="margin:0 2px 8px">Área <b>${esc(TIM_AREAS.find(a=>a[0]===A)[1])}</b>: <b>${R.length}</b> SKU con ${timFLbl()} (${nu} NUEVOS), en <b>${G.length}</b> ${porLpn?'oLPN':'Sub Dpto'}. Repuestos: <b style="color:#15803d">${R.filter(r=>RP[tRk(r)]).length} de ${R.length}</b>.${q?' Mostrando '+vis.length+' que coinciden.':''}</div>`;
+  h+=`<div class="sub" style="margin:0 2px 8px">Área <b>${esc(TIM_AREAS.find(a=>a[0]===A)[1])}</b>: <b>${R.length}</b> SKU con ${timFLbl()} (${nu} NUEVOS), en <b>${G.length}</b> ${porLpn?'oLPN':'Sub Dpto'}. Repuestos: <b style="color:#15803d">${R.filter(r=>tOk(r,RP)).length} de ${R.length}</b>.${q?' Mostrando '+vis.length+' que coinciden.':''}</div>`;
   if(!R.length){const nA=T.lineas.filter(l=>tEnArea(l.sub,A)).length;h+=`<div class="empty">${nA?`El TIM trae ${fmt(nA)} líneas de esta área, pero todas tienen OH mayor a ${timLim()}.`:'Este TIM no trae líneas de esta área.'}</div>`;}
   for(const g of G){const r0=g.rows[0];const gl=porLpn?'oLPN '+g.key:r0.div+' · '+r0.subNombre;
     h+=`<div class="card tg"><div class="tgh">${porLpn?`<span class="tag">oLPN</span><b>${esc(g.key)}</b><span class="m">${tRc(g.rows,RP)} · ${g.rows.length} SKU</span>`:`<span class="tag">${esc(r0.div)}</span><b>${esc(r0.subNombre)}</b><span class="m">${tRc(g.rows,RP)} · ${g.rows.length} SKU</span>`}</div>${g.rows.map(r=>tItem(r,porLpn,gl,RP)).join('')}</div>`;}
   o.innerHTML=h;timItems();}
-function tRc(rows,RP){const n=rows.filter(r=>RP[tRk(r)]).length;return n?`<span style="color:#15803d;font-weight:700">✓ ${n}/${rows.length}</span>`:'';}
+function tRc(rows,RP){const n=rows.filter(r=>tOk(r,RP)).length;return n?`<span style="color:#15803d;font-weight:700">✓ ${n}/${rows.length}</span>`:'';}
 function timItems(){$$('#tOut .tmi').forEach(e=>e.onclick=ev=>{if(ev.target.closest('.tck'))return;timBar(+e.dataset.ti,true);});
-  $$('#tOut .tck').forEach(b=>b.onclick=ev=>{ev.stopPropagation();tRepToggle(b.dataset.rk);const y=window.scrollY;timBody();window.scrollTo(0,y);});const b=$('#tBar');if(b)b.disabled=!TIML.length;}
+  $$('#tOut .tck').forEach(b=>b.onclick=ev=>{ev.stopPropagation();tRepToggle(TIML[+b.closest('.tmi').dataset.ti]);const y=window.scrollY;timBody();window.scrollTo(0,y);});const b=$('#tBar');if(b)b.disabled=!TIML.length;}
 function timBind(){const f=$('#tF');if(f)f.onchange=e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)timLoad(fs);};
   const d=$('#tDel');if(d)d.onclick=()=>{if(!isAdmin())return;if(!confirm('¿Limpiar el TIM? Se borra para todo el equipo, con sus checks de repuesto.'))return;LS.set('tim',null);LS.set('timTs',0);TW.set([]);TR.set([]);TIMV='pas';toast('TIM limpiado','ok');vTim();};
   const rv=$('#tRev');if(rv)rv.onclick=()=>{timRev();vTim();};
@@ -2666,12 +2669,12 @@ function bjPaint(){const L=bjVisible(),n=L.length;if(BJV.i>=n)BJV.i=Math.max(0,n
       <p class="bc-desc">${esc(p.desc)}</p>
       <div class="bc-row"><dl class="bc-kv">${fila('SKU',p.sku,1)}${fila('Gtim',p.gtin,1)}${fila('Marca',p.marca)}${fila('Clase',p.cla)}${fila('Subclase',p.scl)}${fila('Proveedor',p.prov)}</dl>
         <div><div class="oh${p.oh<0||p.oh==='NUEVO'?' neg':''}"><span class="k">OH</span><span class="v">${typeof p.oh==='number'?ohF(p.oh):esc(p.oh)}</span></div>${p.ing!=null?`<div class="oh" style="background:#dcfce7;margin-top:6px"><span class="k">Ingresa</span><span class="v" style="color:#15803d">${fmt(p.ing)}</span></div>`:''}</div></div>
-    ${p.olpn!=null?`<button class="bbtn ${tRep()[tRk(p)]?'':'ghost'}" id="bjRp" style="width:100%;min-height:50px">${tRep()[tRk(p)]?'✓ Repuesto (toca para quitar)':'☐ Marcar como repuesto'}</button>`:''}
+    ${p.olpn!=null?`<button class="bbtn ${tOk(p,tRep())?'':'ghost'}" id="bjRp" style="width:100%;min-height:50px">${tOk(p,tRep())?'✓ Repuesto (toca para quitar)':'☐ Marcar como repuesto'}</button>`:''}
     </div>
     <p class="bc-hint">Pistolea este código, ajústalo y pasa al siguiente.</p>
     <div class="bc-dock"><div class="bc-nav"><button class="bbtn ghost" id="bjAnt"${BJV.i?'':' disabled'}>◀ Anterior</button><button class="bbtn" id="bjSig"${BJV.i<n-1?'':' disabled'}>Siguiente ▶</button></div>${rv?`<div class="bc-rvs">${BJV.i>=n-1?bjRevBtn(n):''}</div>`:''}</div></div>`;}
   const e=$('#bjv');e.innerHTML=h;bjDock(e);$('#bjX').onclick=bjClose;const a=$('#bjAnt');if(a)a.onclick=()=>bjMove(-1);const s=$('#bjSig');if(s)s.onclick=()=>bjMove(1);
-  const bA=$('#bjA');if(bA)bA.onclick=()=>mPick('Pasillos',BO,BJS,R2=>{BJS=R2;BJV.i=0;bjPaint();});const rb=$('#bjRv');if(rb)rb.onclick=()=>bjRevMark(n);const rp=$('#bjRp');if(rp)rp.onclick=()=>{tRepToggle(tRk(p));bjPaint();};const rh=$('#bjRh');if(rh)rh.onclick=bjRevHist;}
+  const bA=$('#bjA');if(bA)bA.onclick=()=>mPick('Pasillos',BO,BJS,R2=>{BJS=R2;BJV.i=0;bjPaint();});const rb=$('#bjRv');if(rb)rb.onclick=()=>bjRevMark(n);const rp=$('#bjRp');if(rp)rp.onclick=()=>{tRepToggle(p);bjPaint();};const rh=$('#bjRh');if(rh)rh.onclick=bjRevHist;}
 function bjRevBar(n){const H=`<a id="bjRh">Historial</a>`;const AA=bjAis();if(!AA.length)return `<div class="bjrv"><span>Elige tu pasillo (uno o varios) para marcarlo como <b>revisado</b>.</span>${H}</div>`;
   const d=dayStr(Date.now()),hh=x=>esc(x.userName.split(' ')[0])+' '+new Date(x.ts).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',hour12:false});
   if(AA.length===1){const L=BR.all().filter(x=>x.day===d&&x.aisleId===AA[0].id);return `<div class="bjrv">${L.length?`<span class="ok">✓ Revisado hoy por ${L.map(hh).join(', ')}</span>`:'<span>Al llegar al último producto podrás marcar el pasillo como <b>revisado</b>.</span>'}${H}</div>`;}
